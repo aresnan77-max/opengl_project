@@ -144,6 +144,31 @@ TexturePtr Texture::createEmpty2D(int width, int height,
     return tex;
 }
 
+TexturePtr Texture::createEmptyCubemap(int size,
+                                       GLenum internalFormat,
+                                       GLenum format,
+                                       GLenum type) {
+    // 6 张方形面，尺寸相同。用于（1）把一张等距柱状图（equirect）环境
+    // 贴图转换成立方体、做辐照度/预滤波卷积；（2）点光源阴影的深度立方体。
+    auto tex = std::make_shared<Texture>(GL_TEXTURE_CUBE_MAP);
+    tex->type_   = Type::Cubemap;
+    tex->width_  = size;
+    tex->height_ = size;
+
+    glBindTexture(GL_TEXTURE_CUBE_MAP, tex->id_);
+    for (int i = 0; i < 6; ++i) {
+        glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0,
+                     internalFormat, size, size, 0, format, type, nullptr);
+    }
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+    gl::labelObject(GL_TEXTURE, "empty_cubemap", tex->id());
+    return tex;
+}
+
 void Texture::bind(GLuint unit) const {
     // GPU 有多个纹理“单元”（槽位），同一次绘制可以让着色器采样多张
     // 纹理（如 albedo + 法线贴图）。glActiveTexture 选定后续的

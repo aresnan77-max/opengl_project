@@ -55,6 +55,12 @@ public:
                                                   GLenum format,
                                                   GLenum type);
 
+    /// 创建空立方体贴图（用于环境 cubemap 卷积 / 点光源深度阴影）。
+    static std::shared_ptr<Texture> createEmptyCubemap(int size,
+                                                       GLenum internalFormat,
+                                                       GLenum format,
+                                                       GLenum type);
+
     /// 绑定到指定纹理单元（默认为 0）。
     void bind(GLuint unit = 0) const;
 

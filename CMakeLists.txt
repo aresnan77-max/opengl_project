@@ -115,6 +115,7 @@ add_library(opengl_common STATIC
     common/Debug.cpp
     common/Window.cpp
     common/Geometry.cpp
+    common/Framebuffer.cpp
 )
 target_include_directories(opengl_common PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/common
@@ -161,6 +162,27 @@ set(OPENGL_LESSONS
     stage3_model_loading/13_assimp
     stage3_model_loading/14_mesh
     stage3_model_loading/15_model
+    stage4_advanced_opengl/16_depth_testing
+    stage4_advanced_opengl/17_stencil_testing
+    stage4_advanced_opengl/18_blending
+    stage4_advanced_opengl/19_face_culling
+    stage4_advanced_opengl/20_framebuffers
+    stage4_advanced_opengl/21_cubemaps
+    stage4_advanced_opengl/22_geometry_shader
+    stage4_advanced_opengl/23_instancing
+
+    # --- Stage 5：高级光照 -------------------------------------------------
+    stage5_advanced_lighting/24_normal_mapping
+    stage5_advanced_lighting/25_parallax_mapping
+    stage5_advanced_lighting/26_shadow_mapping
+    stage5_advanced_lighting/27_point_shadows
+    stage5_advanced_lighting/28_normal_mapping_shadows
+
+    # --- Stage 6：PBR（基于物理的渲染）----------------------------------
+    stage6_pbr/29_pbr_theory
+    stage6_pbr/30_pbr_lighting
+    stage6_pbr/31_pbr_ibl
+    stage6_pbr/32_pbr_textured
 )
 
 set(LESSON_COUNTER 0)
