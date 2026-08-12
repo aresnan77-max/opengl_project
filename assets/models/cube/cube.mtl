@@ -1,0 +1,6 @@
+# 立方体材质 —— 棋盘格漫反射贴图
+newmtl cube_mat
+Kd 1.0 1.0 1.0
+Ks 0.3 0.3 0.3
+Ns 32.0
+map_Kd checker.png
