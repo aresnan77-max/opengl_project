@@ -24,20 +24,34 @@ Framebuffer& Framebuffer::operator=(Framebuffer&& o) noexcept {
         depthStencilRBO_  = o.depthStencilRBO_;
         width_            = o.width_;
         height_           = o.height_;
+        colorCount_       = o.colorCount_;
         o.id_             = 0;
         o.depthStencilRBO_= 0;
+        o.colorCount_     = 0;
     }
     return *this;
 }
 
 void Framebuffer::attachColor(const TexturePtr& tex) {
     if (!tex || !tex->id()) return;
+    if (colorCount_ >= kMaxColorAttachments) {
+        std::fprintf(stderr, "[Framebuffer] 颜色附件槽已用完（上限 %d）。\n",
+                     kMaxColorAttachments);
+        return;
+    }
     // 挂颜色附件时当前 FBO 必须处于绑定状态（bind() 已绑）
-    GLenum target = tex->target();
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, target, tex->id(), 0);
-    // 只保留一个颜色附件；简单教学场景不需要多目标（deferred 在课内自行扩展）
-    static const GLenum bufs[] = {GL_COLOR_ATTACHMENT0};
-    glDrawBuffers(1, bufs);
+    const GLenum slot = static_cast<GLenum>(GL_COLOR_ATTACHMENT0 + colorCount_);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, slot, tex->target(), tex->id(), 0);
+    ++colorCount_;
+
+    // 声明当前所有颜色附件都参与写入。glDrawBuffers 的数组下标就是
+    // 片元着色器里 `layout (location = i) out` 的 i，两边靠顺序对应。
+    GLenum bufs[kMaxColorAttachments];
+    for (int i = 0; i < colorCount_; ++i) {
+        bufs[i] = static_cast<GLenum>(GL_COLOR_ATTACHMENT0 + i);
+    }
+    glDrawBuffers(colorCount_, bufs);
+
     gl::labelObject(GL_FRAMEBUFFER, "fbo.color", id_);
 }
 
@@ -50,8 +64,13 @@ void Framebuffer::attachDepthTexture(const TexturePtr& tex) {
     // 引用一个不存在的附件会让完整性检查直接返回
     // GL_FRAMEBUFFER_INCOMPLETE_DRAW_BUFFER。因此必须显式声明
     // 「不写颜色、也不读颜色」—— 这是阴影贴图最常见的一个坑。
-    glDrawBuffer(GL_NONE);
-    glReadBuffer(GL_NONE);
+    //
+    // 但如果已经挂了颜色附件（如 SSAO 需要「G-Buffer + 可采样深度」），
+    // 就不能把绘制缓冲改成 NONE，否则颜色输出全部被丢弃。
+    if (colorCount_ == 0) {
+        glDrawBuffer(GL_NONE);
+        glReadBuffer(GL_NONE);
+    }
 }
 
 void Framebuffer::attachDepthCubemap(const TexturePtr& tex, int cubeFace) {
@@ -63,8 +82,10 @@ void Framebuffer::attachDepthCubemap(const TexturePtr& tex, int cubeFace) {
                            GL_TEXTURE_CUBE_MAP_POSITIVE_X + cubeFace,
                            tex->id(), 0);
     // 只写深度，不写颜色——点光源阴影只用深度。
-    glDrawBuffer(GL_NONE);
-    glReadBuffer(GL_NONE);
+    if (colorCount_ == 0) {
+        glDrawBuffer(GL_NONE);
+        glReadBuffer(GL_NONE);
+    }
 }
 
 void Framebuffer::attachDepthStencil() {

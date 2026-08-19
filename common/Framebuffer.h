@@ -46,8 +46,18 @@ public:
 
     // --- 附件挂接 --------------------------------------------------------
 
-    /// 把一张 2D 纹理挂成颜色附件（att 从 GL_COLOR_ATTACHMENT0 起）。
-    /// 纹理由调用方持有。重复调用会依次占用下一个颜色附件槽。
+    /// 把一张 2D 纹理挂成颜色附件，纹理由调用方持有。
+    ///
+    /// 每次调用占用下一个颜色附件槽：第一次挂到 GL_COLOR_ATTACHMENT0，
+    /// 第二次挂到 GL_COLOR_ATTACHMENT1，以此类推——这就是 MRT（多渲染
+    /// 目标）的搭建方式，延迟渲染的 G-Buffer 依赖它（L39 起）。
+    ///
+    /// 内部每次都会重新调用 glDrawBuffers 声明「当前共有几个输出」。
+    /// 这一步不能省：FBO 的默认绘制缓冲只有 COLOR_ATTACHMENT0，不声明的话
+    /// 片元着色器里 location = 1、2 的输出会被静默丢弃，表现为「G-Buffer
+    /// 除了第一张全是黑的」，且不报任何 GL 错误。
+    ///
+    /// 附件槽数上限由 GL_MAX_COLOR_ATTACHMENTS 决定（规范保证至少 8）。
     void attachColor(const TexturePtr& tex);
 
     /// 把一张 2D 纹理挂成深度附件（用于阴影映射：阴影比较纹理）。
@@ -82,11 +92,17 @@ public:
     [[nodiscard]] int width() const { return width_; }
     [[nodiscard]] int height() const { return height_; }
 
+    /// 已挂接的颜色附件数量（MRT 场景下 > 1）。
+    [[nodiscard]] int colorAttachmentCount() const { return colorCount_; }
+
 private:
+    static constexpr int kMaxColorAttachments = 8;
+
     GLuint id_ = 0;
     GLuint depthStencilRBO_ = 0;  // 可选的深度+模板渲染缓冲
     int width_ = 0;
     int height_ = 0;
+    int colorCount_ = 0;          // 已占用的颜色附件槽数
 };
 
 using FramebufferPtr = std::shared_ptr<Framebuffer>;

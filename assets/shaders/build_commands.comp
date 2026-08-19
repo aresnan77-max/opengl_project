@@ -1,0 +1,59 @@
+#version 460 core
+// build_commands.comp —— L36：由计算着色器**在 GPU 上生成绘制命令**。
+//
+// 这是间接绘制真正的意义所在。前两种模式里，命令缓冲的内容还是 CPU 填的；
+// 而这里 CPU 一个字节都不写——命令由 GPU 自己算出来，然后
+// glMultiDrawElementsIndirect 直接消费同一块显存。
+//
+// 于是形成了完全闭环的 GPU-Driven 路径：
+//   GPU 决定画什么 → GPU 写命令缓冲 → GPU 按命令绘制
+// CPU 全程只发了「派发一次计算」和「间接绘制一次」两条命令，
+// 而且这个开销与物体数量**无关**——1 万个物体和 10 个物体一样便宜。
+//
+// DrawElementsIndirectCommand 的五个字段必须与 GL 规范逐字对应，
+// 顺序或类型写错不会报错，只会画出乱七八糟的东西（见 main.cpp 的说明）。
+
+layout (local_size_x = 64) in;
+
+struct DrawCommand {
+    uint count;          // 索引数量
+    uint instanceCount;  // 实例数（0 = 这条命令被跳过，剔除就靠它）
+    uint firstIndex;     // 在 EBO 中的起始索引
+    uint baseVertex;     // 加到每个索引上的顶点偏移
+    uint baseInstance;   // 起始实例号
+};
+
+// 每种网格的几何范围（cube / sphere / torus 合并进同一组缓冲后的位置）
+struct MeshRange {
+    uint firstIndex;
+    uint indexCount;
+    uint baseVertex;
+    uint pad;
+};
+
+layout (std430, binding = 1) writeonly buffer CommandBuffer {
+    DrawCommand commands[];
+};
+
+layout (std430, binding = 2) readonly buffer MeshRangeBuffer {
+    MeshRange ranges[];
+};
+
+uniform uint uObjectCount;
+uniform uint uMeshCount;
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= uObjectCount) return;
+
+    // 第 i 个物体用第 (i % 网格种类数) 种网格——与 CPU 侧填命令时
+    // 采用的规则保持一致，这样三种模式画出来的画面完全相同，
+    // 才能公平比较性能。
+    MeshRange r = ranges[i % uMeshCount];
+
+    commands[i].count         = r.indexCount;
+    commands[i].instanceCount = 1u;
+    commands[i].firstIndex    = r.firstIndex;
+    commands[i].baseVertex    = r.baseVertex;
+    commands[i].baseInstance  = 0u;
+}

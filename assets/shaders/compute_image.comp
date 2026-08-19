@@ -1,0 +1,65 @@
+#version 460 core
+// compute_image.comp —— L33：用计算着色器往一张纹理里写像素。
+//
+// 计算着色器的执行模型：
+//   * 派发的单位是**工作组**（work group）：glDispatchCompute(gx, gy, gz)。
+//   * 每个工作组内部有 local_size_x * local_size_y * local_size_z 个线程，
+//     由下面的 layout 声明。组内线程可通过 shared 变量与 barrier() 协作。
+//   * gl_GlobalInvocationID = gl_WorkGroupID * gl_WorkGroupSize
+//                           + gl_LocalInvocationID
+//     它就是「我是全局第几号线程」，这里正好当像素坐标用。
+//
+// 关键陷阱：全局线程数是 local_size 的整数倍，几乎不可能刚好等于图像
+// 尺寸。因此必须显式判越界并 return，否则会写到图像之外。
+
+layout (local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+
+// image2D 不是 sampler：它是**可写**的图像绑定（glBindImageTexture），
+// 用 imageStore/imageLoad 按整数坐标直接读写，不经过采样器与过滤。
+// rgba32f 必须与 CPU 侧纹理的内部格式一致，否则行为未定义。
+layout (rgba32f, binding = 0) uniform image2D uOutput;
+
+uniform float uTime;
+uniform int   uMode;   // 0=渐变 1=同心波纹 2=Mandelbrot
+
+vec3 palette(float t) {
+    return 0.5 + 0.5 * cos(6.28318 * (vec3(0.0, 0.33, 0.67) + t));
+}
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size  = imageSize(uOutput);
+
+    // 越界线程直接退出（见上文陷阱说明）。
+    if (pixel.x >= size.x || pixel.y >= size.y) return;
+
+    vec2 uv = vec2(pixel) / vec2(size);   // [0,1]
+    vec3 color;
+
+    if (uMode == 0) {
+        // 最朴素的用法：把线程号映射成颜色，直观看到线程网格覆盖了整张图。
+        color = vec3(uv, 0.5 + 0.5 * sin(uTime));
+    } else if (uMode == 1) {
+        // 同心波纹：每个像素独立算，天然适合并行——这正是计算着色器的甜点。
+        vec2  p = uv * 2.0 - 1.0;
+        float d = length(p);
+        float w = sin(d * 24.0 - uTime * 3.0);
+        color = palette(d * 0.5 + uTime * 0.05) * (0.5 + 0.5 * w);
+    } else {
+        // Mandelbrot：每个像素的迭代次数不同，用来演示**线程发散**——
+        // 同一工作组内线程走的循环次数不一致时，硬件按最慢的那个买单。
+        vec2 c = (uv * 2.0 - 1.0) * vec2(1.6, 1.2) + vec2(-0.5, 0.0);
+        c *= 0.6 + 0.4 * sin(uTime * 0.2);
+        vec2 z = vec2(0.0);
+        int i = 0;
+        const int kMaxIter = 200;
+        for (; i < kMaxIter; ++i) {
+            z = vec2(z.x * z.x - z.y * z.y, 2.0 * z.x * z.y) + c;
+            if (dot(z, z) > 4.0) break;
+        }
+        float t = float(i) / float(kMaxIter);
+        color = (i == kMaxIter) ? vec3(0.0) : palette(t * 3.0);
+    }
+
+    imageStore(uOutput, pixel, vec4(color, 1.0));
+}

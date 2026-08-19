@@ -84,20 +84,20 @@
 - L31 PBR IBL — split-sum 近似：裸 GL 逐面渲染预计算辐照度图（半球余弦卷积）/ 预滤波环境图（GGX 重要性采样 + Hammersley 逐 mip）/ BRDF LUT（RG16F），天空盒复用为环境图，IBL 开关对比
 - L32 PBR Textured — Stage 6 收官：albedo/metallic/roughness 全部改为贴图采样 + 法线贴图扰动，直接光 + IBL 完整合流，gold 与 rusted_iron 两套真实材质，落实 sRGB（颜色）vs 线性（数据）加载陷阱
 
-### Stage 7 — 计算与高级特性（🔜 规划中）
-- L33 Compute Shaders — GPU 通用计算
-- L34 SSBO — 着色器存储缓冲对象
-- L35 Atomic Counters — GPU 原子计数
-- L36 Indirect Drawing — 间接绘制
-- L37 Bindless Textures — 无绑定纹理
-- L38 GPU-Driven Culling — GPU 端视锥剔除
+### Stage 7 — 计算与高级特性（✅ 已完成）
+- L33 Compute Shaders — 计算着色器执行模型（工作组 / local_size / gl_GlobalInvocationID）、image2D 与 glBindImageTexture、工作组数向上取整与着色器内判越界、`GL_SHADER_IMAGE_ACCESS_BARRIER_BIT` 屏障、打印硬件计算上限，Mandelbrot 模式演示线程发散代价
+- L34 SSBO — 100 万粒子全程 GPU 更新：std430 布局与 `length()`、SSBO vs UBO 容量对比、**顶点着色器直接用 `gl_VertexID` 索引 SSBO（无 VBO 无顶点属性）**、点精灵 + 加法混合、三种力场切换
+- L35 Atomic Counters — 亮度直方图：`atomicAdd` vs 非原子写的竞态对照（打印丢失计数）、原子计数器 `atomic_uint` 与 SSBO 原子函数两套设施、`glClearBufferSubData` GPU 端清零、`glGetBufferSubData` 回读即管线停顿（现场计时）、直方图 256 柱全由 `gl_VertexID` 推导
+- L36 Indirect Drawing — 三种网格合并进同一 VBO/EBO（`firstIndex`/`baseVertex` 定位）、`DrawElementsIndirectCommand` 五字段语义、`gl_DrawID` 索引 per-draw 数据、三条路径对比（N 次 draw / CPU 填命令 + MDI / 计算着色器生成命令 + MDI）、`GL_COMMAND_BARRIER_BIT`，chrono 量化 CPU 提交耗时
+- L37 Bindless Textures — 纹理单元为何是批处理的天敌、句柄三步用法（取句柄 → 驻留 → 着色器内 `sampler2D(uvec2)` 构造）、句柄存 SSBO 由 `gl_InstanceID` 索引实现「一次实例化绘制画完 15 种材质」、句柄冻结采样器状态与非驻留即崩两大陷阱、**运行时检测 `GL_ARB_bindless_texture` 并回退到绑定式路径**
+- L38 GPU-Driven Culling — Stage 7 收束：视锥平面提取（Gribb-Hartmann）与包围球保守测试、剔除结果两种输出（`instanceCount = 0` 打洞 vs `atomicAdd` 原子压缩）、`glMultiDrawElementsIndirectCount` + `GL_PARAMETER_BUFFER` 让**绘制数量也留在显存**、压缩后 `gl_DrawID` 失效改用 `gl_BaseInstance`、F 键冻结剔除视锥从外部验证剔除正确性
 
-### Stage 8 — 综合与优化（🔜 规划中）
-- L39 Deferred Rendering — 延迟渲染管线（G-Buffer）
-- L40 Forward+ Rendering — 前向+ 光照剔除
-- L41 Screen Space Effects — SSAO/Bloom/SSR/TAA
-- L42 Multi-pass Pipeline — 阴影/光照/后处理多遍管线
-- L43 Performance Profiling — GPU 性能分析与优化
+### Stage 8 — 综合与优化（✅ 已完成）
+- L39 Deferred Rendering — G-Buffer 三附件布局（世界坐标 RGBA16F + 法线 + albedo/spec）与 alpha 通道标记背景像素、前向 vs 延迟同场景同光照的实时切换对比、光源体积半径反解（衰减降到 5/256 时截断）、`glBlitFramebuffer` 把深度拷进默认帧缓冲才能前向补画自发光灯泡、G-Buffer 必须 `GL_NEAREST`（延迟着色是逐像素一对一取值，线性过滤会在几何边缘混出不存在的表面）
+- L40 Forward+ Rendering — 16×16 分块的两阶段管线：深度预通道 + 计算着色器逐块光照剔除、每块光照列表存 SSBO 由片元着色器按 `gl_FragCoord` 反算块索引读取、块内 min/max 深度求「深度切片」把远处光源也剔掉、`GL_SHADER_STORAGE_BARRIER_BIT` 的必要性、三条路径（朴素前向 / Forward+ / 延迟）在光源数扫描下的耗时曲线
+- L41 Screen Space Effects — SSAO 完整实现（法线半球核 + 向原点聚集的 `scale=lerp(0.1,1,t²)` + 4×4 GL_REPEAT 噪声纹理 + rangeCheck + 匹配噪声周期的 4×4 均值模糊）、**AO 只乘环境项**（间接光可见度 ≠ 直接光可见度）、Bloom（MRT 顺手输出亮部零额外带宽、Rec.709 亮度权重、softmax 软阈值、分离式高斯 N²→2N、半分辨率 ping-pong 一举两得）、色调映射与 gamma 必须留到最后一个 pass（Reinhard / ACES 对比）
+- L42 Multi-pass Pipeline — 7 个 pass 的显式管线表（`consumes`/`produces`/`ifDisabled` 字段 = RenderGraph 雏形）、整帧压缩成 `for (Pass& p : passes) if (p.enabled) p.run();`、F1~F7 逐个关掉 pass 现场观察画面如何降级、**按 X 复现经典 viewport 状态泄漏事故**（症状在合成 pass、病根在半分辨率的 bloom pass）、方向光 3×3 PCF 阴影 + SSAO + 点光源 SSBO 在同一个着色器里汇合
+- L43 Performance Profiling — 自制 GPU 剖析器：深度 3 的查询环形缓冲 + `GL_QUERY_RESULT_AVAILABLE` 探测，做到零同步点；**`GL_TIME_ELAPSED` 不能嵌套**所以整帧跨度改用 `glQueryCounter(GL_TIMESTAMP)`；`ScopedGpuPass` RAII 防漏 endPass；按 F 复现「当帧读结果」制造的管线停顿；四个数字并排（逐 pass 之和 / 帧时间戳跨度 / CPU 提交耗时 / CPU 帧时间）区分 CPU 瓶颈、GPU 瓶颈与垂直同步；**受控实验旋钮**（分辨率缩放 / 光源数 / SSAO 采样数 / Bloom 轮数 / 物体数）让「延迟渲染的光照与场景复杂度无关」「屏幕空间效果只与分辨率有关」这些前面几课的结论第一次可以自己量出来
 
 ## 工程结构
 
@@ -112,6 +112,7 @@ opengl_project/
 │   ├── Mesh.h/.cpp             # 网格类（VAO/VBO/EBO）
 │   ├── Model.h/.cpp            # Assimp 模型加载
 │   ├── Geometry.h/.cpp         # 程序化网格生成器
+│   ├── Framebuffer.h/.cpp      # FBO 封装（多颜色附件 MRT / 深度纹理 / 深度立方图）
 │   └── Debug.h/.cpp            # GL 调试回调 + 错误检查
 ├── assets/                     # 外部资源（从 Stage 3 开始使用）
 │   ├── shaders/                # 独立 .vert/.frag 文件（配合 gl::Shader 热重载）
@@ -150,11 +151,24 @@ opengl_project/
 │   ├── 26_shadow_mapping/
 │   ├── 27_point_shadows/
 │   └── 28_normal_mapping_shadows/
-└── stage6_pbr/                 # Stage 6 课程
-    ├── 29_pbr_theory/
-    ├── 30_pbr_lighting/
-    ├── 31_pbr_ibl/
-    └── 32_pbr_textured/
+├── stage6_pbr/                 # Stage 6 课程
+│   ├── 29_pbr_theory/
+│   ├── 30_pbr_lighting/
+│   ├── 31_pbr_ibl/
+│   └── 32_pbr_textured/
+├── stage7_compute/             # Stage 7 课程
+│   ├── 33_compute_shaders/
+│   ├── 34_ssbo/
+│   ├── 35_atomic_counters/
+│   ├── 36_indirect_drawing/
+│   ├── 37_bindless_textures/
+│   └── 38_gpu_driven_culling/
+└── stage8_advanced_pipeline/   # Stage 8 课程
+    ├── 39_deferred_rendering/
+    ├── 40_forward_plus/
+    ├── 41_screen_space_effects/
+    ├── 42_multipass_pipeline/
+    └── 43_performance_profiling/
 ```
 
 ## 设计原则
@@ -195,7 +209,32 @@ assets/
 │   ├── cubemap / irradiance_convolution   # L31 逐面渲染 / 辐照度半球卷积
 │   ├── prefilter / brdf_lut(.vert/.frag)  # L31 预滤波环境图 / BRDF LUT 积分
 │   ├── pbr_ibl（.frag）                   # L31 直接光 + IBL 主 pass
-│   └── pbr_textured（.vert/.frag）        # L32 贴图材质 + 法线贴图 + IBL（带 TBN）
+│   ├── pbr_textured（.vert/.frag）        # L32 贴图材质 + 法线贴图 + IBL（带 TBN）
+│   ├── compute_image（.comp）             # L33 计算着色器写 image2D（L35 复用作统计源）
+│   ├── blit（.frag）                      # Stage 7 共用的全屏显示 pass（配 post.vert）
+│   ├── particle_update（.comp）           # L34 100 万粒子 GPU 更新
+│   ├── particle_render（.vert/.frag）     # L34 从 SSBO 取顶点的点精灵渲染
+│   ├── histogram（.comp）                 # L35 亮度直方图 + 原子计数器
+│   ├── histogram_draw（.vert/.frag）      # L35 256 柱直方图（顶点全由 gl_VertexID 推导）
+│   ├── indirect（.vert/.frag）            # L36 gl_DrawID 索引 SSBO / 半兰伯特着色（L38 复用 frag）
+│   ├── build_commands（.comp）            # L36 计算着色器生成间接绘制命令
+│   ├── bindless（.vert/.frag）            # L37 gl_InstanceID 索引 SSBO / 无绑定纹理采样
+│   ├── bindless_fallback（.frag）         # L37 绑定式对照与扩展缺失时的兜底
+│   ├── cull（.comp）                      # L38 视锥剔除 + 命令压缩（atomicAdd）
+│   ├── culled（.vert）                    # L38 gl_BaseInstance 索引物体数据
+│   ├── gbuffer（.vert/.frag）             # L39 G-Buffer 几何 pass（L41–L43 全部复用）
+│   ├── gbuffer_debug（.frag）             # L39 四分屏查看 G-Buffer 各通道
+│   ├── deferred_lighting（.frag）         # L39 延迟光照 pass
+│   ├── forward_lights（.frag）            # L39 朴素前向对照路径
+│   ├── depth_only（.frag）                # L40 深度预通道（空片元着色器）
+│   ├── light_cull（.comp）                # L40 16×16 分块光照剔除 + 深度切片
+│   ├── forward_plus（.frag）              # L40 按块读光照列表的 Forward+ 着色
+│   ├── ssao / ssao_blur（.frag）          # L41 SSAO 主 pass 与 4×4 均值模糊
+│   ├── ssao_lighting（.frag）             # L41 延迟光照 + AO + MRT 亮部输出
+│   ├── bloom_blur（.frag）                # L41 分离式高斯 ping-pong
+│   ├── composite（.frag）                 # L41 合成：bloom 相加 → 曝光 → 色调映射 → gamma
+│   ├── emissive_mrt（.frag）              # L41 自发光灯泡的 MRT 双输出
+│   └── pipeline_lighting（.frag）         # L42/L43 光照 + PCF 阴影 + AO + 点光源汇合
 ├── models/      # cube（带棋盘格贴图）与 sphere（纯色材质）两个 OBJ 示例模型
 ├── textures/    # skybox（6 面）、pbr（gold / rusted_iron）、texgen（height / normal）
 └── tools/       # generate_assets.py：零依赖脚本，可重新生成以上全部示例资源
@@ -213,12 +252,23 @@ python assets/tools/generate_assets.py
 
 ## 下一步
 
-Stage 7（计算与高级特性，L33–L38）是下一阶段的工作，将从计算着色器、SSBO、
-原子计数一路推进到间接绘制、无绑定纹理与 GPU 端剔除。
+八个阶段（L01–L43）全部完成，43 个课程目标均通过编译链接验证。
+
+路线图之外的自然延伸方向：SSR / TAA 等仍属屏幕空间家族的效果、CSM 级联阴影、
+体积光与雾、Vulkan 或 OpenGL 与之对照的显式同步模型。这些都可以直接架在
+Stage 8 的 pass 表与剖析器之上——L42 的管线结构就是为了让新 pass 插进来时
+顺序、依赖、耗时都是显式可见的。
+
+> **验证边界**：所有课程的验证止于编译链接。GLSL 在运行时才由驱动编译，
+> 着色器语法、画面正确性与性能数字均未经实机运行确认。
 
 > **IBL 教学局限**：Stage 6 的 IBL 直接复用现有天空盒 6 面 PNG（LDR）作为环境图，
 > 并用裸 GL 管理预计算所需的 FBO / 颜色 cubemap 面附件（common 层 `Framebuffer`
 > 暂不支持颜色 cubemap 面附件）。生产环境应改用 HDR equirectangular 环境图。
+
+> **无绑定纹理的可用性**：`GL_ARB_bindless_texture` 至今仍是扩展而非核心特性
+> （NVIDIA 支持良好，AMD 部分支持，Intel 桌面驱动基本不暴露）。L37 会在运行时
+> 检测该扩展，不可用时自动退回绑定式路径并打印提示，课程仍可完整跑通。
 
 每节课的既有约定（Stage 4 全程遵循，后续沿用）：
 - 在 `assets/shaders/` 中放置对应的 GLSL 文件，而不是内联字符串

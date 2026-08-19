@@ -1,0 +1,64 @@
+#version 460 core
+// histogram.comp —— L35：用原子操作统计图像亮度直方图。
+//
+// 为什么直方图是讲原子操作的最佳例子？
+//   成千上万个线程会**同时**往同一个 bin 上加 1。这正是并行编程里最经典的
+//   冲突场景：读-改-写不是一个不可分割的动作，两个线程可能同时读到旧值 5，
+//   各自加 1 写回 6——本该是 7，结果丢了一次计数（lost update）。
+//
+// OpenGL 提供两类计数设施，本课都用上：
+//   ① 原子计数器（atomic_uint + GL_ATOMIC_COUNTER_BUFFER）
+//      专门为「递增一个整数」优化的硬件路径，只能 ++/--/读，功能少但快。
+//   ② SSBO 上的通用原子函数（atomicAdd/Min/Max/Exchange/CompSwap）
+//      能对任意 uint/int 位置做原子运算，灵活，直方图这种「加到第 i 个槽」
+//      只能用它。
+//
+// uUseAtomic = false 时故意改用普通的 `bins[i] += 1`，用来现场观察丢计数：
+// 总和会明显小于像素总数，且每帧都不一样（非确定性）——这是竞态的标志。
+
+layout (local_size_x = 16, local_size_y = 16) in;
+
+const int kBinCount = 256;
+
+// 直方图槽位。用 uint 是因为原子函数只支持 uint/int，不支持 float。
+layout (std430, binding = 0) buffer HistogramBuffer {
+    uint bins[];
+};
+
+// 原子计数器缓冲。注意它的声明方式与 SSBO 完全不同：
+// 它是 uniform，不是 buffer 块，且必须显式给出 binding 与 offset。
+layout (binding = 0, offset = 0) uniform atomic_uint uBrightCount;
+
+uniform sampler2D uSource;
+uniform bool  uUseAtomic;      // 关掉就能看到丢计数
+uniform float uBrightThreshold;
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size  = textureSize(uSource, 0);
+    if (pixel.x >= size.x || pixel.y >= size.y) return;
+
+    vec3 c = texelFetch(uSource, pixel, 0).rgb;
+
+    // Rec.709 亮度权重（人眼对绿色最敏感）。
+    float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+
+    // 映射到 [0, 255] 并夹紧——不夹紧的话浮点误差会让 luma=1.0 算出 256，
+    // 越界写入 SSBO。
+    int bin = clamp(int(luma * float(kBinCount)), 0, kBinCount - 1);
+
+    if (uUseAtomic) {
+        // 正确做法：整个「读+加+写」由硬件保证不可分割。
+        atomicAdd(bins[bin], 1u);
+    } else {
+        // 错误示范：三条独立指令，随时可能被别的线程插进来。
+        bins[bin] = bins[bin] + 1u;
+    }
+
+    // 原子计数器：数一下有多少个「亮」像素。
+    // atomicCounterIncrement 返回递增**前**的旧值（这里没用到），
+    // 想按顺序给每个线程分配一个唯一槽位时，这个返回值就是核心（见 L38）。
+    if (luma > uBrightThreshold) {
+        atomicCounterIncrement(uBrightCount);
+    }
+}

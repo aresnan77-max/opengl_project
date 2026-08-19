@@ -1,0 +1,88 @@
+#version 460 core
+// particle_update.comp —— L34：用 SSBO 做粒子模拟（GPU 端读改写同一份数据）。
+//
+// SSBO（Shader Storage Buffer Object）与 UBO 的关键区别：
+//   * UBO 只读、容量小（常见 64KB 上限）、大小必须编译期确定。
+//   * SSBO **可读可写**、容量可达显存级别、且支持**运行期变长数组**
+//     （最后一个成员可以写成 `Particle data[];`，长度由缓冲实际大小决定，
+//     用 data.length() 查询）。
+// 这三点让 SSBO 成为 GPU-Driven 渲染的基础设施。
+//
+// 内存布局陷阱（本课最重要的一点）：
+//   std140 会把 vec3 按 16 字节对齐并填充，导致 C++ 结构体与 GLSL 布局
+//   悄悄错位——表现为粒子数据「串行」错乱。
+//   本课统一用 **std430**：它对标量与向量按自然大小对齐（vec2=8, vec4=16），
+//   数组元素不再强制补齐到 16 字节，与紧凑排列的 C++ 结构体最容易对上。
+//   即使如此，为稳妥起见 C++ 侧仍用 vec4 而非 vec3 承载 pos/vel（见 main.cpp）。
+
+layout (local_size_x = 256) in;
+
+struct Particle {
+    vec4 position;   // xyz = 位置，w = 未用（凑齐 16 字节，避免对齐意外）
+    vec4 velocity;   // xyz = 速度，w = 生命值
+};
+
+// binding = 0 对应 CPU 侧的 glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, ...)
+layout (std430, binding = 0) buffer ParticleBuffer {
+    Particle particles[];
+};
+
+uniform float uDt;
+uniform float uTime;
+uniform vec3  uAttractor;
+uniform float uAttractStrength;
+uniform int   uMode;   // 0=引力吸引 1=漩涡 2=重力+地面反弹
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+
+    // 变长数组用 length() 判越界。派发的线程数几乎总会超过粒子数
+    // （因为要向上取整到 256 的倍数），这一步不能省。
+    if (i >= particles.length()) return;
+
+    vec3 pos = particles[i].position.xyz;
+    vec3 vel = particles[i].velocity.xyz;
+
+    if (uMode == 0) {
+        // 朝吸引点的平方反比引力，加一个软化半径避免距离趋零时力爆炸。
+        vec3  d    = uAttractor - pos;
+        float dist = length(d) + 0.35;          // 0.35 = 软化半径
+        vel += normalize(d) * (uAttractStrength / (dist * dist)) * uDt;
+        vel *= 0.995;                            // 轻微阻尼，防止无限加速
+    } else if (uMode == 1) {
+        // 漩涡：绕 Y 轴的切向力 + 朝轴心的向心力。
+        vec3  d    = uAttractor - pos;
+        vec3  tangential = normalize(cross(vec3(0.0, 1.0, 0.0), d));
+        float dist = length(d) + 0.35;
+        vel += (tangential * 2.0 + normalize(d) * 0.8) *
+               (uAttractStrength / dist) * uDt;
+        vel *= 0.99;
+    } else {
+        // 重力 + 地面反弹：演示「每个粒子走不同分支」也完全没问题。
+        vel += vec3(0.0, -9.8, 0.0) * uDt;
+        if (pos.y < -3.0 && vel.y < 0.0) {
+            vel.y = -vel.y * 0.65;               // 非弹性碰撞，损失能量
+            vel.xz *= 0.92;                      // 地面摩擦
+        }
+    }
+
+    pos += vel * uDt;
+
+    // 生命值循环：到期后重新投放，让画面长期保持活跃。
+    float life = particles[i].velocity.w - uDt * 0.15;
+    if (life <= 0.0) {
+        // 用线程号和时间生成伪随机——计算着色器里没有 rand()，
+        // 惯用做法是拿 ID 做哈希。
+        float h = fract(sin(float(i) * 12.9898 + uTime) * 43758.5453);
+        float g = fract(sin(float(i) * 78.2330 + uTime) * 12345.6789);
+        float b = fract(sin(float(i) * 41.7710 + uTime) * 98765.4321);
+        pos  = (vec3(h, g, b) * 2.0 - 1.0) * vec3(6.0, 4.0, 6.0);
+        vel  = vec3(0.0);
+        life = 1.0;
+    }
+
+    // 读-改-写回同一个 SSBO。每个线程只碰自己的下标 i，因此不存在数据竞争，
+    // 不需要原子操作或屏障——这是最理想的并行模式。
+    particles[i].position = vec4(pos, 1.0);
+    particles[i].velocity = vec4(vel, life);
+}

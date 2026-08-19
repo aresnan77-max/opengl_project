@@ -48,6 +48,14 @@ public:
            const char* fragmentSource,
            const char* geometrySource = nullptr);
 
+    /// 以计算着色器源文件构造（Stage 7 起使用）。
+    ///
+    /// 计算着色器不能与顶点/片元阶段链接进同一个 program，它自成一个
+    /// program。因此这里用静态工厂与上面的图形管线构造函数区分开，
+    /// 避免「传一个空的 fragmentPath」这种含糊的重载。
+    /// 返回的对象同样支持 tryHotReload()。
+    static Shader computeFromFile(const std::string& computePath);
+
     ~Shader();
 
     Shader(const Shader&)            = delete;
@@ -61,6 +69,17 @@ public:
     [[nodiscard]] GLuint   id()   const { return id_; }
     [[nodiscard]] bool     valid() const { return id_ != 0; }
     [[nodiscard]] const std::string& name() const { return name_; }
+
+    /// 本程序是否为计算着色器程序。
+    [[nodiscard]] bool isCompute() const { return !compPath_.empty(); }
+
+    /// 派发计算着色器的工作组（调用前需先 use()）。
+    ///
+    /// 三个参数是**工作组个数**，不是线程数：实际线程总数 =
+    /// 工作组数 × 着色器里 `layout(local_size_x/y/z)` 声明的组内线程数。
+    /// 这是计算着色器最容易搞混的一点——把线程数当工作组数传进来，
+    /// 会多派发 local_size 倍的线程，越界写入或性能骤降。
+    void dispatch(GLuint groupsX, GLuint groupsY = 1, GLuint groupsZ = 1) const;
 
     // --- Uniform 设置（按名查询，结果缓存） -------------------------------
 
@@ -96,6 +115,9 @@ private:
     // 热重载用的文件路径；以源码字符串构造时为空。
     std::string vertPath_, fragPath_, geomPath_, tescPath_, tesePath_;
 
+    // 计算着色器路径；非空表示这是一个计算 program。
+    std::string compPath_;
+
     // 所有着色器文件中见过的最大 mtime；热重载据此判断文件是否被修改。
     long long lastSeenMtime_ = 0;
 
@@ -106,6 +128,9 @@ private:
     bool compileAndLink(const std::string& vsrc, const std::string& fsrc,
                         const std::string& gsrc, const std::string& tcsrc,
                         const std::string& tesrc);
+
+    /// 计算着色器的编译+链接（单阶段自成 program）。
+    bool compileComputeAndLink(const std::string& csrc);
 };
 
 using ShaderPtr = std::shared_ptr<Shader>;

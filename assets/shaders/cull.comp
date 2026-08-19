@@ -1,0 +1,108 @@
+#version 460 core
+// cull.comp —— L38：在 GPU 上做视锥剔除，并**自己决定要画多少个物体**。
+//
+// 这是 Stage 7 的收束：把前五课的零件拼成一条完整的 GPU 驱动管线。
+//   L33 计算着色器  —— 提供「在 GPU 上跑通用逻辑」的能力
+//   L34 SSBO        —— 让物体数据住在显存里，CPU 不再逐个搬运
+//   L35 原子操作    —— 多线程并发往同一个列表里追加，不丢不乱
+//   L36 间接绘制    —— 让绘制命令本身成为显存里的数据
+//   L37 无绑定纹理  —— 让材质切换不再拆分批次
+// 合起来就是：CPU 每帧只发几条命令，剔除、命令生成、绘制全在 GPU 闭环。
+//
+// 两种输出剔除结果的方式（uCompact 切换，本课都会演示）：
+//   * 打洞（uCompact = false）
+//     命令槽位与物体一一对应，被剔除的物体把 instanceCount 写 0。
+//     drawCount 固定为物体总数，GPU 遇到 instanceCount == 0 直接跳过。
+//     优点：实现最简单，不需要原子操作，也不需要把数量告诉 CPU。
+//     缺点：命令列表里全是空洞，GPU 仍要逐条读完。
+//   * 压缩（uCompact = true）
+//     只把可见物体追加进列表，用原子加取槽位，最终数量写进 drawCount。
+//     命令列表紧凑，但**绘制数量此时只有 GPU 知道**——所以必须用
+//     glMultiDrawElementsIndirectCount 从参数缓冲里读它（见 main.cpp）。
+//
+// 压缩模式带来一个关键副作用：命令的顺序被打乱了，第 k 条命令**不再**是
+// 第 k 个物体。于是 gl_DrawID 不能再用来索引物体数据，改用 baseInstance
+// 把物体索引显式塞进命令里，顶点着色器再用 gl_BaseInstance 取回来。
+
+layout (local_size_x = 64) in;
+
+struct ObjectData {
+    mat4 model;
+    vec4 color;
+    vec4 bounds;   // xyz = 世界空间包围球心，w = 半径
+};
+
+struct DrawCommand {
+    uint count;
+    uint instanceCount;
+    uint firstIndex;
+    uint baseVertex;
+    uint baseInstance;   // 这里存物体索引，供 gl_BaseInstance 取用
+};
+
+struct MeshRange {
+    uint firstIndex;
+    uint indexCount;
+    uint baseVertex;
+    uint pad;
+};
+
+layout (std430, binding = 0) readonly buffer ObjectBuffer {
+    ObjectData objects[];
+};
+
+layout (std430, binding = 1) writeonly buffer CommandBuffer {
+    DrawCommand commands[];
+};
+
+layout (std430, binding = 2) readonly buffer MeshRangeBuffer {
+    MeshRange ranges[];
+};
+
+// 可见数量。这个缓冲同时会被绑到 GL_PARAMETER_BUFFER 上，
+// 让 glMultiDrawElementsIndirectCount 直接读它——数值全程不经过 CPU。
+layout (std430, binding = 3) buffer CountBuffer {
+    uint drawCount;
+};
+
+// 六个视锥平面，方程为 dot(plane.xyz, p) + plane.w = 0，法线指向视锥内侧。
+// CPU 侧已做归一化，因此 dot + w 就是有符号距离，可以直接与半径比较。
+uniform vec4 uFrustumPlanes[6];
+
+uniform uint uObjectCount;
+uniform uint uMeshCount;
+uniform bool uCompact;
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= uObjectCount) return;
+
+    vec4 b = objects[i].bounds;
+
+    // 包围球 vs 视锥：只要球完全落在**任意一个**平面的外侧，就一定不可见。
+    // 这是保守测试——会漏掉一些实际不可见的物体（假阳性），但绝不会
+    // 错杀可见物体。剔除算法的正确性方向必须是这一侧：宁可多画，不可少画。
+    bool visible = true;
+    for (int p = 0; p < 6; ++p) {
+        float dist = dot(uFrustumPlanes[p].xyz, b.xyz) + uFrustumPlanes[p].w;
+        if (dist < -b.w) {
+            visible = false;
+            break;
+        }
+    }
+
+    MeshRange r = ranges[i % uMeshCount];
+
+    if (uCompact) {
+        if (!visible) return;
+
+        // 原子加返回的是**加之前**的旧值，正好就是本线程独占的槽位。
+        // 数千个线程同时抢位而不冲突，全靠这一条指令的原子性（见 L35）。
+        uint slot = atomicAdd(drawCount, 1u);
+        commands[slot] = DrawCommand(r.indexCount, 1u, r.firstIndex, r.baseVertex, i);
+    } else {
+        // 打洞：槽位固定，靠 instanceCount = 0 让 GPU 跳过这条命令。
+        commands[i] = DrawCommand(r.indexCount, visible ? 1u : 0u,
+                                  r.firstIndex, r.baseVertex, i);
+    }
+}

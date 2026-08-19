@@ -1,0 +1,215 @@
+#version 460 core
+// light_cull.comp —— L40：Forward+ 的核心，屏幕分块光照剔除。
+//
+// ── Forward+ 想解决什么 ────────────────────────────────────────
+// 前向渲染的痛点是「每个片元都要遍历全部光源」。延迟渲染（L39）用
+// G-Buffer 解决了它，但代价是巨大的带宽、透明物体做不了、MSAA 别扭。
+//
+// Forward+ 换了个思路：**不改渲染方式，只是让每个片元少遍历光源**。
+// 把屏幕切成一个个 16×16 像素的小块（tile），先算清楚「每个 tile 会被
+// 哪些光源照到」，着色时片元只遍历自己所在 tile 的那份短名单。
+// 于是它保留了前向渲染的全部优点（透明、MSAA、任意材质模型），又拿到
+// 了接近延迟渲染的多光源性能。
+//
+// ── 一个 tile 的剔除是怎么做的 ─────────────────────────────────
+// 每个工作组负责一个 tile，组内 16×16 = 256 个线程正好对应 tile 里的
+// 256 个像素。分四步：
+//   ① 每个线程读自己像素的深度，用**共享内存上的原子操作**求出整个
+//      tile 的最小/最大深度。这一步把 tile 从一根无限长的视锥柱，
+//      收缩成一个紧紧包住该 tile 内实际几何的小盒子。
+//   ② 由 tile 的屏幕范围反推出四个侧平面（做法与 L38 的视锥提取同源），
+//      配上 ①得到的近远深度，凑成一个完整的六面体。
+//   ③ 256 个线程分工遍历光源列表，各自判断光源包围球是否与这个六面体
+//      相交，命中的用 atomicAdd 抢一个槽位写进共享内存的名单里。
+//   ④ 把共享名单写回全局 SSBO，供着色 pass 读取。
+//
+// ── 这一课的新工具：共享内存与 barrier ──────────────────────────
+// `shared` 变量由整个工作组共用，物理上在片上高速内存里，比全局显存快
+// 一个数量级。代价是必须自己管同步：
+//   - barrier()：组内所有线程都到达这里之后才继续。写完 shared 数据
+//     必须 barrier 一次，否则别的线程可能读到还没写完的值。
+//   - 初始化 shared 变量也必须紧跟一个 barrier，否则可能有线程在
+//     「清零」之前就开始 atomicAdd，结果被清零覆盖。
+//   - barrier() 必须被工作组内**所有**线程执行到。写在 if 分支里、
+//     而有线程走不到，就是死锁——这是计算着色器最凶险的一类 bug，
+//     表现为驱动卡死或 TDR 重启，而不是报错。
+//
+// ── 深度为什么要用 uint 存 ─────────────────────────────────────
+// GLSL 的 atomicMin/atomicMax 只支持 int/uint，没有 float 版本。
+// 好在非负浮点数的 IEEE-754 位模式与其数值**保持同序**，所以窗口深度
+// （范围 [0,1]，恒非负）可以直接 floatBitsToUint 之后做整数原子比较，
+// 再 uintBitsToFloat 还原。这是 Forward+ 实现里的标准技巧。
+
+layout (local_size_x = 16, local_size_y = 16) in;
+
+// 每个 tile 最多记录多少光源。超出的直接丢弃——这是有意的取舍：
+// 名单容量决定了 SSBO 的大小（tile 数 × 容量 × 4 字节），给太大很浪费。
+// 真实引擎会做溢出统计，发现某些 tile 经常爆掉就调整分块尺寸或光源布局。
+const uint kMaxLightsPerTile = 256u;
+
+struct Light {
+    vec4 posRadius;   // xyz = 世界位置, w = 影响半径
+    vec4 color;
+};
+
+layout (std430, binding = 0) readonly buffer LightBuffer {
+    Light lights[];
+};
+
+// 每个 tile 的光源索引名单，按 tile 顺序紧密排列。
+layout (std430, binding = 1) writeonly buffer TileLightBuffer {
+    uint tileLightIndices[];
+};
+
+// 每个 tile 实际命中了多少光源（着色 pass 需要它来确定遍历长度，
+// 热力图也直接可视化这个数）。
+layout (std430, binding = 2) writeonly buffer TileCountBuffer {
+    uint tileLightCount[];
+};
+
+uniform sampler2D uDepthTex;
+uniform mat4  uView;
+uniform mat4  uProjection;
+uniform ivec2 uScreenSize;
+uniform ivec2 uTileCount;
+uniform int   uLightCount;
+uniform float uNear;
+uniform float uFar;
+
+// ---- 共享内存 --------------------------------------------------------------
+shared uint sMinDepth;
+shared uint sMaxDepth;
+shared uint sLightCount;
+shared uint sLightIndices[kMaxLightsPerTile];
+
+/// 把窗口深度 [0,1] 还原成视图空间的**距离**（正值，越远越大）。
+///
+/// 深度缓冲里存的是经过透视除法的非线性值，绝大部分精度都堆在近平面
+/// 附近。直接拿它当距离用会让 tile 的近远范围完全失真，剔除就没意义了。
+float linearizeDepth(float windowZ) {
+    // 默认深度范围是 [0,1] → NDC 的 [-1,1]
+    const float ndcZ = windowZ * 2.0 - 1.0;
+    return (2.0 * uNear * uFar) / (uFar + uNear - ndcZ * (uFar - uNear));
+}
+
+void main() {
+    const uint localIndex = gl_LocalInvocationIndex;
+    const ivec2 tileID    = ivec2(gl_WorkGroupID.xy);
+    const int   tileIndex = tileID.y * uTileCount.x + tileID.x;
+
+    // ---- ① 初始化共享变量 --------------------------------------------------
+    // 只让一个线程初始化，然后 barrier 让全组看到初值。
+    if (localIndex == 0u) {
+        sMinDepth   = 0xFFFFFFFFu;
+        sMaxDepth   = 0u;
+        sLightCount = 0u;
+    }
+    barrier();
+
+    // ---- ② 求这个 tile 的深度范围 ------------------------------------------
+    const ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    // 屏幕尺寸通常不是分块尺寸的整数倍，最后一排 tile 会有线程落在屏幕外。
+    // 钳制到边界像素是最省事的处理：重复采样边缘像素不影响 min/max 的正确性
+    // （只可能让范围稍微保守），而越界 texelFetch 是未定义行为。
+    const ivec2 clamped = min(pixel, uScreenSize - 1);
+    const float windowZ = texelFetch(uDepthTex, clamped, 0).r;
+
+    // 背景像素（深度 = 1.0，没有任何几何）也参与 min/max。这会把 tile 的
+    // 远平面拉到相机远平面，剔除变保守——多算几个光源，但绝不会漏。
+    // 想更激进可以跳过背景像素，代价是需要处理「整个 tile 全是背景」的
+    // 退化情况（那时 minDepth > maxDepth，六面体是空的）。
+    const uint depthBits = floatBitsToUint(windowZ);
+    atomicMin(sMinDepth, depthBits);
+    atomicMax(sMaxDepth, depthBits);
+    barrier();
+
+    // 视图空间里相机朝 -Z 看，所以「距离」是 -viewPos.z。这里统一用正值
+    // 表示距离，下面的相交测试也按这个约定来。
+    const float tileNear = linearizeDepth(uintBitsToFloat(sMinDepth));
+    const float tileFar  = linearizeDepth(uintBitsToFloat(sMaxDepth));
+
+    // ---- ③ 构造 tile 的四个侧平面 ------------------------------------------
+    // 原理和 L38 的视锥平面提取完全一致，只是这次不取整个屏幕的
+    // ndc ∈ [-1,1]，而是取当前 tile 对应的那一小块 NDC 范围。
+    //
+    // 推导：视图空间点 p 经投影得到 clip = P·p。「p 在 ndc.x ≥ x0 一侧」
+    // 等价于 clip.x ≥ x0·clip.w，即 dot(row0 - x0·row3, p) ≥ 0。
+    // 于是 (row0 - x0·row3) 就是一个视图空间的平面方程。
+    // 用像素边界除以屏幕尺寸得到 NDC 边界。屏幕宽高不是 16 的整数倍时，
+    // 最后一排 tile 的 x1/y1 会略大于 1，得到的六面体比实际屏幕范围大
+    // 一点——这是安全方向（多算几个光源，不会漏光）。
+    const vec2 screenF = vec2(uScreenSize);
+    const float tileSize = float(gl_WorkGroupSize.x);   // = 16，与 local_size 绑定
+    const float x0 = (float(tileID.x)     * tileSize) / screenF.x * 2.0 - 1.0;
+    const float x1 = (float(tileID.x + 1) * tileSize) / screenF.x * 2.0 - 1.0;
+    const float y0 = (float(tileID.y)     * tileSize) / screenF.y * 2.0 - 1.0;
+    const float y1 = (float(tileID.y + 1) * tileSize) / screenF.y * 2.0 - 1.0;
+
+    // GLSL 的 mat4 是列主序，m[col][row]，所以「行」要手动组装。
+    const vec4 row0 = vec4(uProjection[0][0], uProjection[1][0], uProjection[2][0], uProjection[3][0]);
+    const vec4 row1 = vec4(uProjection[0][1], uProjection[1][1], uProjection[2][1], uProjection[3][1]);
+    const vec4 row3 = vec4(uProjection[0][3], uProjection[1][3], uProjection[2][3], uProjection[3][3]);
+
+    vec4 sidePlanes[4];
+    sidePlanes[0] =  row0 - x0 * row3;   // 左：ndc.x ≥ x0
+    sidePlanes[1] =  x1 * row3 - row0;   // 右：ndc.x ≤ x1
+    sidePlanes[2] =  row1 - y0 * row3;   // 下：ndc.y ≥ y0
+    sidePlanes[3] =  y1 * row3 - row1;   // 上：ndc.y ≤ y1
+
+    // 必须归一化，否则 dot(n, p) + d 不是真实距离，和半径比较就没意义
+    // （L38 里踩过的同一个坑）。
+    for (int i = 0; i < 4; ++i) {
+        sidePlanes[i] /= length(sidePlanes[i].xyz);
+    }
+
+    // ---- ④ 分工遍历光源 ----------------------------------------------------
+    // 256 个线程跨步遍历：线程 k 处理第 k、k+256、k+512… 个光源。
+    // 跨步（而不是切成连续块）能让同一时刻访问的光源数据在显存里相邻，
+    // 对缓存更友好。
+    for (uint i = localIndex; i < uint(uLightCount); i += gl_WorkGroupSize.x * gl_WorkGroupSize.y) {
+        const vec3  worldPos = lights[i].posRadius.xyz;
+        const float radius   = lights[i].posRadius.w;
+
+        // 光源变换到视图空间，与平面所在的空间保持一致。
+        const vec3 viewPos = (uView * vec4(worldPos, 1.0)).xyz;
+        const float dist   = -viewPos.z;   // 正值距离
+
+        bool visible = true;
+
+        // 先做深度范围测试（最便宜、最容易否决）。
+        if (dist + radius < tileNear || dist - radius > tileFar) {
+            visible = false;
+        } else {
+            for (int p = 0; p < 4; ++p) {
+                if (dot(sidePlanes[p].xyz, viewPos) + sidePlanes[p].w < -radius) {
+                    visible = false;
+                    break;
+                }
+            }
+        }
+
+        if (visible) {
+            // 在共享内存上抢槽位。共享内存的原子操作比全局显存上的快很多，
+            // 这也是先攒到 shared、最后统一写回全局的原因。
+            const uint slot = atomicAdd(sLightCount, 1u);
+            if (slot < kMaxLightsPerTile) {
+                sLightIndices[slot] = i;
+            }
+        }
+    }
+    barrier();
+
+    // ---- ⑤ 写回全局 --------------------------------------------------------
+    // 名单可能溢出，写回时钳一下，别让着色 pass 读到越界长度。
+    const uint finalCount = min(sLightCount, kMaxLightsPerTile);
+
+    if (localIndex == 0u) {
+        tileLightCount[tileIndex] = finalCount;
+    }
+
+    // 全组一起搬，比让线程 0 单独循环 256 次快得多。
+    const uint base = uint(tileIndex) * kMaxLightsPerTile;
+    for (uint i = localIndex; i < finalCount; i += gl_WorkGroupSize.x * gl_WorkGroupSize.y) {
+        tileLightIndices[base + i] = sLightIndices[i];
+    }
+}

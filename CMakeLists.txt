@@ -183,6 +183,21 @@ set(OPENGL_LESSONS
     stage6_pbr/30_pbr_lighting
     stage6_pbr/31_pbr_ibl
     stage6_pbr/32_pbr_textured
+
+    # --- Stage 7：计算与高级特性 ------------------------------------------
+    stage7_compute/33_compute_shaders
+    stage7_compute/34_ssbo
+    stage7_compute/35_atomic_counters
+    stage7_compute/36_indirect_drawing
+    stage7_compute/37_bindless_textures
+    stage7_compute/38_gpu_driven_culling
+
+    # --- Stage 8：综合与优化 --------------------------------------------
+    stage8_advanced_pipeline/39_deferred_rendering
+    stage8_advanced_pipeline/40_forward_plus
+    stage8_advanced_pipeline/41_screen_space_effects
+    stage8_advanced_pipeline/42_multipass_pipeline
+    stage8_advanced_pipeline/43_performance_profiling
 )
 
 set(LESSON_COUNTER 0)

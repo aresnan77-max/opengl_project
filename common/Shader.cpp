@@ -74,17 +74,6 @@ GLuint compileStage(GLenum type, const std::string& source, const std::string& d
     return shader;
 }
 
-GLenum stageToEnum(char stage) {
-    switch (stage) {
-        case 'v': return GL_VERTEX_SHADER;
-        case 'f': return GL_FRAGMENT_SHADER;
-        case 'g': return GL_GEOMETRY_SHADER;
-        case 'c': return GL_TESS_CONTROL_SHADER;
-        case 'e': return GL_TESS_EVALUATION_SHADER;
-        default:  return 0;
-    }
-}
-
 }  // namespace
 
 namespace gl {
@@ -121,6 +110,14 @@ Shader::Shader(const std::string& name,
                    "", "");
 }
 
+Shader Shader::computeFromFile(const std::string& computePath) {
+    Shader s;
+    s.compPath_ = computePath;
+    s.name_     = computePath.substr(computePath.find_last_of("/\\") + 1);
+    s.compileComputeAndLink(readFile(computePath));
+    return s;
+}
+
 Shader::~Shader() {
     if (id_) glDeleteProgram(id_);
 }
@@ -136,6 +133,8 @@ Shader& Shader::operator=(Shader&& o) noexcept {
         geomPath_       = std::move(o.geomPath_);
         tescPath_       = std::move(o.tescPath_);
         tesePath_       = std::move(o.tesePath_);
+        compPath_       = std::move(o.compPath_);
+        lastSeenMtime_  = o.lastSeenMtime_;
         uniform_cache_  = std::move(o.uniform_cache_);
         o.id_           = 0;
     }
@@ -162,6 +161,10 @@ bool Shader::compileAndLink(const std::string& vsrc, const std::string& fsrc,
     if (!vs || !fs) {
         if (vs) glDeleteShader(vs);
         if (fs) glDeleteShader(fs);
+        if (gs)  glDeleteShader(gs);
+        if (tcs) glDeleteShader(tcs);
+        if (tes) glDeleteShader(tes);
+        id_ = old;  // 编译失败：把旧 program 还回去，继续用它渲染。
         return false;
     }
 
@@ -189,6 +192,7 @@ bool Shader::compileAndLink(const std::string& vsrc, const std::string& fsrc,
         if (gs)  glDeleteShader(gs);
         if (tcs) glDeleteShader(tcs);
         if (tes) glDeleteShader(tes);
+        id_ = old;  // 链接失败：同样回退到旧 program。
         return false;
     }
 
@@ -203,6 +207,51 @@ bool Shader::compileAndLink(const std::string& vsrc, const std::string& fsrc,
     id_ = program;
     uniform_cache_.clear();
     return true;
+}
+
+// 计算着色器自成一个 program：只有一个 GL_COMPUTE_SHADER 阶段，不能与
+// 顶点/片元阶段混链。失败时同样回退到旧 program。
+bool Shader::compileComputeAndLink(const std::string& csrc) {
+    GLuint old = id_;
+    id_ = 0;
+
+    GLuint cs = compileStage(GL_COMPUTE_SHADER, csrc, name_ + ".comp");
+    if (!cs) {
+        id_ = old;
+        return false;
+    }
+
+    GLuint program = glCreateProgram();
+    glAttachShader(program, cs);
+    glLinkProgram(program);
+
+    GLint ok = GL_FALSE;
+    glGetProgramiv(program, GL_LINK_STATUS, &ok);
+    if (!ok) {
+        GLint logLen = 0;
+        glGetProgramiv(program, GL_INFO_LOG_LENGTH, &logLen);
+        std::string log(logLen > 1 ? logLen : 1, '\0');
+        glGetProgramInfoLog(program, logLen, nullptr, log.data());
+        std::fprintf(stderr, "[Shader] Link error in %s:\n%s\n",
+                     name_.c_str(), log.c_str());
+        glDeleteProgram(program);
+        glDeleteShader(cs);
+        id_ = old;
+        return false;
+    }
+
+    glDeleteShader(cs);
+    if (old) glDeleteProgram(old);
+    id_ = program;
+    uniform_cache_.clear();
+    return true;
+}
+
+// 工作组派发。注意：计算着色器的写入对后续读取并非自动可见，
+// 调用方需自己插 glMemoryBarrier() —— 这一步故意不封装，因为屏障位
+// 与屏障位置正是 Stage 7 要讲的重点。
+void Shader::dispatch(GLuint groupsX, GLuint groupsY, GLuint groupsZ) const {
+    glDispatchCompute(groupsX, groupsY, groupsZ);
 }
 
 // glGetUniformLocation() 每次调用都要在驱动内部做一次按名查找，若每帧
@@ -243,6 +292,14 @@ void Shader::setIntArray(const std::string& n, const int* values, int count) con
 // 调用），一旦保存了修改过的 .glsl 文件就自动重新编译+链接，调试着色器
 // 无需重启整个应用就能立即看到效果。
 bool Shader::tryHotReload() {
+    // 计算 program 只有一个源文件，单独处理。
+    if (!compPath_.empty()) {
+        long long c = fileMtime(compPath_);
+        if (c == lastSeenMtime_) return false;
+        lastSeenMtime_ = c;
+        return recompileFromDisk();
+    }
+
     // 比较各文件的 mtime；任一源码变化就重新编译。
     long long v = vertPath_.empty() ? 0 : fileMtime(vertPath_);
     long long f = fragPath_.empty() ? 0 : fileMtime(fragPath_);
@@ -256,6 +313,15 @@ bool Shader::tryHotReload() {
 }
 
 bool Shader::recompileFromDisk() {
+    if (!compPath_.empty()) {
+        if (compileComputeAndLink(readFile(compPath_))) {
+            std::printf("[Shader] Hot-reloaded: %s\n", name_.c_str());
+            return true;
+        }
+        std::fprintf(stderr, "[Shader] Hot-reload failed, keeping old program.\n");
+        return false;
+    }
+
     std::string vsrc = vertPath_.empty() ? "" : readFile(vertPath_);
     std::string fsrc = fragPath_.empty() ? "" : readFile(fragPath_);
     std::string gsrc = geomPath_.empty() ? "" : readFile(geomPath_);
