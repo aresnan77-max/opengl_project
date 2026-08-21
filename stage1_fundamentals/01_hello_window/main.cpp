@@ -27,6 +27,11 @@ int main() {
     cfg.height = 720;
     gl::Window window(cfg);
 
+    /*在 C++ 中，函数参数可以只写类型而不写变量名。这表示：“我承认这个位置有参数传进来，但我不需要使用它，所以懒得给它起名字”
+     * []（空捕获）：表示不捕获任何外部变量
+     * [&]（引用捕获）：表示以引用方式捕获所有外部变量
+     */
+
     // 按 ESC 关闭窗口。
     window.setKeyCallback([](int key, int, int action, int) {
         if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS) {
@@ -38,6 +43,8 @@ int main() {
     window.setClearColor(0.2f, 0.3f, 0.4f, 1.0f);
 
     int frame = 0;
+
+    //dt（Delta Time）：指上一帧到这一帧所经过的时间，单位是秒
     window.setFrameCallback([&](float dt) {
         if (++frame % 60 == 0) {
             std::printf("frame=%d  dt=%.3fms  fps=%.1f\n",
@@ -48,3 +55,17 @@ int main() {
     window.run();
     return 0;
 }
+
+/* 这种捕获一定会产生闭包（Closure）
+ * 在 C++ 中，Lambda 表达式就是闭包类型（Closure Type），而闭包（Closure Object）是它的运行时实例。
+ * 只要你在 Lambda 的 [] 里写了任何捕获列表，编译器就会生成一个隐藏的类（含成员变量），
+ * 并把捕获的外部变量存进去——这个“函数 + 捕获的环境变量”的组合，就是标准的闭包。
+ * -----------------------------------------------------------------------------------------------
+ * [=] —— 按值捕获 我在 Lambda 里用的所有外部变量，请全部复制一份副本存进闭包里
+ * [&] —- 按引用捕获 我将在 Lambda 函数体内用到外部的局部变量，请全部通过引用传进来
+ * [this] —— 捕获当前对象的指针 让 Lambda 内部可以访问该对象的成员变量和成员函数
+ *
+ * 你可能听过 JavaScript 或 Python 中的闭包——它们（通常）是堆分配的、可延时的。
+ * 而 C++ 的闭包是栈上的对象（除非你用 std::function 包装并拷贝到堆上）
+ *
+ */

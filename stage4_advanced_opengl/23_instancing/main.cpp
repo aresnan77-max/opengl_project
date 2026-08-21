@@ -85,6 +85,9 @@ constexpr int kUniformCapacity = 64;
 constexpr int kNaiveCap = 5000;
 
 // 可切换的实例数量档位，跨越三个数量级，方便观察拐点出现在哪。
+/**
+ *
+ */
 constexpr int kCountLevels[] = {64, 512, 4096, 20000, 60000};
 constexpr int kLevelCount = static_cast<int>(std::size(kCountLevels));
 

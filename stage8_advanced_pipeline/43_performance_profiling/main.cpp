@@ -706,6 +706,12 @@ int main() {
     //
     // 如果 CPU 帧时间明显大于 GPU 跨度，GPU 在等 CPU（或等垂直同步），
     // 此时把某个 pass 优化掉一半，帧率一点都不会变。
+    //
+    // 报告默认每 kReportEvery 秒自动刷新一次，这样「拧一个旋钮 → 看数字怎么
+    // 变」不必每拧一次就手按 P；想静下来细看时按 O 关掉自动刷新即可。
+    bool             autoReport   = true;
+    double           reportAccum  = 0.0;   // 距上次自动打印累积的秒数
+    constexpr double kReportEvery = 2.0;   // 秒
     auto printReport = [&]() {
         const std::vector<std::string>& names = profiler.names();
         const std::vector<double>&      ms    = profiler.passMs();
@@ -766,6 +772,11 @@ int main() {
         if (action != GLFW_PRESS) return;
         if (key == GLFW_KEY_ESCAPE) glfwSetWindowShouldClose(window.handle(), GLFW_TRUE);
         if (key == GLFW_KEY_P) printReport();
+        if (key == GLFW_KEY_O) {
+            autoReport = !autoReport;
+            std::printf("[L43] 自动报告：%s\n",
+                        autoReport ? "开（每 2 秒刷新）" : "关（按 P 手动打印一次）");
+        }
 
         // 分辨率缩放走离散档位，方便做「翻倍 / 减半」这种整齐的对照实验。
         static const float kScales[] = {0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f};
@@ -860,6 +871,16 @@ int main() {
         const auto cpuBegin = std::chrono::steady_clock::now();
         cpuFrameMs = cpuFrameMs <= 0.0 ? dt * 1000.0
                                        : cpuFrameMs * 0.92 + dt * 1000.0 * 0.08;
+
+        // 每隔 kReportEvery 秒自动刷新一次剖析报告。放在渲染之前，读到的是上一帧
+        // 已经就绪的平滑值，不引入任何同步点；周期性刷新才能看清「拧旋钮」的效果。
+        if (autoReport) {
+            reportAccum += dt;
+            if (reportAccum >= kReportEvery) {
+                reportAccum = 0.0;
+                printReport();
+            }
+        }
 
         gl::Camera::Movement m = gl::Camera::Movement::None;
         if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
@@ -1101,7 +1122,8 @@ int main() {
 
     std::printf("[L43] 剖析器就绪：%d 组查询轮换，延迟 %d 帧读结果。\n",
                 GpuProfiler::kRing, GpuProfiler::kRing);
-    std::printf("[L43] 按 P 打印逐 pass 剖析报告，然后用 [ ] - = , . ; ' I K 做受控实验。\n");
+    std::printf("[L43] 报告每 2 秒自动刷新（O 键开关，P 键手动打印一次），"
+                "然后用 [ ] - = , . ; ' I K 做受控实验。\n");
     std::printf("[L43] 先让画面跑十几秒再看数字——GPU 需要时间升到稳定频率。\n");
     window.run();
 
