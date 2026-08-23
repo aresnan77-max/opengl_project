@@ -36,8 +36,11 @@ namespace {
 
 /// 从磁盘读入着色器源码文件。后续课程会改用 `gl::Shader` 辅助类。
 std::string readFile(const std::string& path) {
+    // 二进制模式打开，如果不加这个标记：文本模式
     std::ifstream f(path, std::ios::binary);
     std::stringstream ss;
+    // f.rdbuf() 返回文件流对象 底层缓冲区指针
+    // 把整个文件的全部内容，一股脑拷贝进 stringstream 对象 ss 里面
     ss << f.rdbuf();
     return ss.str();
 }
@@ -106,19 +109,30 @@ int main() {
     glGenVertexArrays(1, &vao);
     glGenBuffers(1, &vbo);
 
-    // 先绑定 VAO，后续的顶点属性状态才会被记录进去。
+    // 先绑定 VAO，后续的顶点属性状态才会被记录进去。（放到案板上）
     glBindVertexArray(vao);
 
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
     glBufferData(GL_ARRAY_BUFFER, sizeof(kVertices), kVertices, GL_STATIC_DRAW);
 
+    // 含义：给【属性0】设置读取规则：从当前绑定的GL_ARRAY_BUFFER(vbo)里面读数据
     // 描述布局：属性 0，每顶点 3 个 float，不归一化，
     // 步长 = sizeof(vec3)，偏移 = 0。
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
                           reinterpret_cast<void*>(0));
+    // 启用第 0 号顶点属性通道，允许从缓冲区读取顶点数据送给着色器
+    // 如果不 enable：就算你绑了 VBO、设置了`glVertexAttribPointer`，着色器拿不到顶点数据，渲染会出问题（黑屏 / 乱）。
     glEnableVertexAttribArray(0);
-
+    // 作用：解除当前绑定的 VAO，绑定空对象
     glBindVertexArray(0);
+    /*
+        VAO 记住什么状态？
+        当你 bind 一个 VAO 之后，VAO 会保存：
+        1. 各个`glEnableVertexAttribArray()`启用 / 禁用状态
+        2. `glVertexAttribPointer()` 顶点格式配置
+        3. 关联的 VBO（顶点缓冲区）
+        4. EBO/IBO（索引缓冲区）
+    */
 
     // --- 着色器 ------------------------------------------------------------
     // 本课把 GLSL 直接内嵌在代码里以保持自包含；后续课程会通过
