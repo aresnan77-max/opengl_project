@@ -133,6 +133,7 @@ int main() {
     glEnable(GL_DEPTH_TEST);
 
     // 用几何辅助函数构建一个单位立方体。
+    // 外层括号 = 构造函数参数
     gl::Mesh cube(gl::geometry::cube(1.0f), "cube");
 
     const GLuint program = buildProgram();
@@ -203,6 +204,7 @@ int main() {
         glUniform1i(locTex0, 0);
 
         // 逐个绘制立方体：摆到各自位置、应用各自着色、缓慢自转。
+        // 同一份 shader 代码，每次绘制前只换“参数值”
         for (size_t i = 0; i < cubePositions.size(); ++i) {
             glm::mat4 model = glm::mat4(1.0f);
             model = glm::translate(model, cubePositions[i]);
@@ -219,3 +221,7 @@ int main() {
     glDeleteProgram(program);
     return 0;
 }
+
+// 现在画 10 个物体 = 10 次 draw call，完全没问题。
+// 但如果要画 1 万根草、10 万粒子，每帧 10 万次 draw call 的 CPU 开销就爆炸了。
+// 届时会学到 实例化渲染（Instancing）：
