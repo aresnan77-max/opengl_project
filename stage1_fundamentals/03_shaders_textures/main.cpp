@@ -35,9 +35,15 @@
 
 // 着色器源码内嵌于此以保持课程自包含；后续课程会通过 `gl::Shader`
 // 从磁盘加载 .glsl 文件。
+//
+// 注意：必须返回 `gl::Shader` 对象本身，而不是裸 `GLuint`。
+// `gl::Shader` 的析构函数会调用 `glDeleteProgram`，若返回裸句柄，
+// 局部对象在函数结束时析构会把 program 删掉，调用方拿到的是悬空句柄，
+// 后续 glGetUniformLocation / glUseProgram / glUniform* 会全部失败
+// （GL_INVALID_VALUE 1281 / GL_INVALID_OPERATION 1282）。
 namespace {
 
-GLuint buildTriangleProgram() {
+gl::Shader buildTriangleProgram() {
     const std::string vsSrc = R"(
         #version 460 core
         layout (location = 0) in vec3 aPos;
@@ -71,8 +77,7 @@ GLuint buildTriangleProgram() {
         }
     )";
 
-    gl::Shader shader("triangle", vsSrc.c_str(), fsSrc.c_str());
-    return shader.id();
+    return gl::Shader("triangle", vsSrc.c_str(), fsSrc.c_str());
 }
 
 /// 完全在 CPU 侧程序化生成一张棋盘格纹理，让课程无需外部资源即可运行。
@@ -139,6 +144,7 @@ int main() {
     // --- 顶点数据：位置、颜色、UV -------------------------------------------
     // 两个三角形拼成一个矩形。UV (0,0) 在左下、(1,1) 在右上，
     // 这样纹理显示时是正的。
+    // `constexpr`变量大多放到只读段（`.rodata`）不占用运行时栈；
     constexpr float kVertices[] = {
         // 位置 pos          颜色 color         纹理 uv
         -0.5f, -0.5f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
@@ -178,13 +184,13 @@ int main() {
     const GLuint tex1 = makeGradientTexture();
 
     // --- 着色器程序 ----------------------------------------------------------
-    const GLuint program = buildTriangleProgram();
-    if (!program) return 1;
+    gl::Shader program = buildTriangleProgram();
+    if (!program.valid()) return 1;
 
     // uniform 位置（本课手动缓存）。
-    const GLint locMix   = glGetUniformLocation(program, "uMix");
-    const GLint locTex0  = glGetUniformLocation(program, "uTex0");
-    const GLint locTex1  = glGetUniformLocation(program, "uTex1");
+    const GLint locMix   = glGetUniformLocation(program.id(), "uMix");
+    const GLint locTex0  = glGetUniformLocation(program.id(), "uTex0");
+    const GLint locTex1  = glGetUniformLocation(program.id(), "uTex1");
 
     // --- 状态 --------------------------------------------------------------
     float mixValue = 0.5f;
@@ -204,7 +210,7 @@ int main() {
     });
 
     window.setFrameCallback([&](float) {
-        glUseProgram(program);
+        glUseProgram(program.id());
 
         // 把两张纹理绑到单元 0 和 1，再告诉着色器每个 sampler
         // 从哪个单元读取。
@@ -228,6 +234,6 @@ int main() {
     glDeleteBuffers(1, &ebo);
     glDeleteTextures(1, &tex0);
     glDeleteTextures(1, &tex1);
-    glDeleteProgram(program);
+    // program 由 gl::Shader 析构释放，无需手动 glDeleteProgram。
     return 0;
 }
