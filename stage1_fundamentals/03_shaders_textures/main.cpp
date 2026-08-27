@@ -92,14 +92,14 @@ GLuint makeCheckerTexture(int size = 256, int cells = 8) {
             const bool on = (cx + cy) % 2 == 0;
             const unsigned char v = on ? 220 : 40;
             const int idx = (y * size + x) * 3;
-            data[idx + 0] = v;
-            data[idx + 1] = v;
-            data[idx + 2] = v;
+            data[idx + 0] = v;// R
+            data[idx + 1] = v;// G
+            data[idx + 2] = v;// B
         }
     }
     GLuint tex = 0;
     glGenTextures(1, &tex);
-    glBindTexture(GL_TEXTURE_2D, tex);
+    glBindTexture(GL_TEXTURE_2D, tex);//初始化阶段，创建纹理的这一串代码末尾，不是强制必须写解绑 0。不写不会内存泄漏
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, size, size, 0,
                  GL_RGB, GL_UNSIGNED_BYTE, data.data());
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -167,6 +167,8 @@ int main() {
 
     const GLsizei stride = 8 * sizeof(float);
     // 属性 0：位置 position (vec3)
+    // 固定顶点属性绑定函数
+    // 告诉 GPU，顶点缓冲区 (VBO) 里的数据布局是怎样的
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(0));
     glEnableVertexAttribArray(0);
     // 属性 1：颜色 color (vec3)

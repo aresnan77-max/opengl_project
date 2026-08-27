@@ -36,6 +36,8 @@
 
 namespace {
 
+    // uniform = CPU 向 GPU 传递的“全局常量”
+    // 表示这个变量的值由 C++ 应用程序设置，在整个 draw call 期间对所有顶点/片元保持不变。
 GLuint buildProgram() {
     const std::string vsSrc = R"(
         #version 460 core
@@ -66,7 +68,7 @@ GLuint buildProgram() {
     )";
 
     GLuint vs = 0, fs = 0;
-    auto compile = [](GLenum type, const char* src) {
+    auto compile = [](GLenum type, const char *src) {
         GLuint s = glCreateShader(type);
         glShaderSource(s, 1, &src, nullptr);
         glCompileShader(s);
@@ -115,6 +117,8 @@ GLuint makeCheckerTexture() {
     GLuint tex = 0;
     glGenTextures(1, &tex);
     glBindTexture(GL_TEXTURE_2D, tex);
+    // 声明这块纹理的尺寸和格式（顺便分配显存）
+    // 拷贝像素数据进去
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, size, size, 0,
                  GL_RGB, GL_UNSIGNED_BYTE, data.data());
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -131,6 +135,7 @@ int main() {
     // --- 几何体：一个矩形（以三角形带 TRIANGLE_STRIP 绘制）-------------------
     // 顶点顺序经过选择，使 GL_TRIANGLE_STRIP 产出环绕方向正确的矩形，
     // 且 UV 从左下 (0,0) 映射到右上 (1,1)。
+    // 这些顶点使用的是 NDC（Normalized Device Coordinates，标准化设备坐标），原点在屏幕正中心
     constexpr float kVertices[] = {
         // 位置 pos           纹理 uv
         -0.5f, -0.5f, 0.0f, 0.0f, 0.0f,   // 左下
@@ -196,12 +201,19 @@ int main() {
             0.1f, 100.0f);
 
         glUseProgram(program);
+        // 上传三个矩阵
+        // 边约定一致 → 不用转置 → GL_FALSE
         glUniformMatrix4fv(locModel, 1, GL_FALSE, glm::value_ptr(model));
         glUniformMatrix4fv(locView,  1, GL_FALSE, glm::value_ptr(view));
         glUniformMatrix4fv(locProj,  1, GL_FALSE, glm::value_ptr(projection));
-
+        // 绑定纹理 三步缺一不可
+        // 「接下来的 glBindTexture 操作 0 号插槽」
+        // 这是一个全局开关，设置后会一直保持，直到下次改它
         glActiveTexture(GL_TEXTURE0);
+        // 「把 tex0 这个纹理对象，挂到当前插槽(0号)的2D槽位上」
         glBindTexture(GL_TEXTURE_2D, tex0);
+        // 「告诉 shader：你的 uTex0 采样器去 0 号插槽取数据」
+        // 注意 sampler 是唯一一种赋值给它的数表示"编号"而非数据的 uniform
         glUniform1i(locTex0, 0);
 
         glBindVertexArray(vao);
@@ -217,3 +229,4 @@ int main() {
     glDeleteProgram(program);
     return 0;
 }
+
