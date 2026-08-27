@@ -27,6 +27,9 @@ namespace gl {
 class Camera {
 public:
     /// 移动方向位掩码，每帧根据输入组合设置。
+    /// 位标志”（bitmask）模式：用一个整数的每一个二进制位，各存一个开关
+    /// 1u << n 就是把数字 1 左移 n 位，得到 2 的 n 次方
+    /// u 后缀 = 声明这个字面量是 unsigned（无符号） 类型
     enum Movement : unsigned int {
         None    = 0,
         Forward = 1u << 0,
@@ -63,7 +66,7 @@ public:
 
     /// 根据 yaw/pitch 重算 front/right/up 向量。
     void updateVectors();
-
+    // 属性：返回值不能扔
     [[nodiscard]] glm::mat4 viewMatrix() const;
     [[nodiscard]] glm::mat4 projectionMatrix(float aspect) const;
     [[nodiscard]] glm::mat4 viewProjectionMatrix(float aspect) const {

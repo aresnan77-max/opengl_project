@@ -114,3 +114,5 @@ glm::mat4 Camera::projectionMatrix(float aspect) const {
 }
 
 }  // namespace gl
+
+//实际所谓的摄像机，就是两个矩阵加上一堆操作逻辑
