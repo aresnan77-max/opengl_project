@@ -229,6 +229,7 @@ int main() {
     });
 
     window.run();
+    // 删除 GPU 上的着色器程序对象，释放显存 / 驱动资源
     glDeleteProgram(program);
     glDeleteProgram(lampProgram);
     return 0;
