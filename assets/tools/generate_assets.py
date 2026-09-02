@@ -10,7 +10,7 @@
         —— 带 UV 与逐面法线的立方体，材质引用棋盘格纹理（map_Kd）。
     assets/models/sphere/sphere.obj + sphere.mtl
         —— UV 球（平滑法线），材质只有漫反射颜色 Kd（无贴图），
-           用于演示 gl::Material 的标量回退值。
+           用于演示 gfx::Material 的标量回退值。
 
 所有资源都是确定性的：重复运行会得到完全相同的文件，便于纳入版本管理。
 """
@@ -116,7 +116,7 @@ def write_cube_obj(directory):
         f.write("\n".join(lines) + "\n")
 
     # MTL：材质文件。map_Kd 指向同目录的棋盘格贴图，
-    # Assimp 会把它读成 aiTextureType_DIFFUSE → gl::Material::albedo。
+    # Assimp 会把它读成 aiTextureType_DIFFUSE → gfx::Material::albedo。
     with open(os.path.join(directory, "cube.mtl"), "w", encoding="utf-8") as f:
         f.write("# 立方体材质 —— 棋盘格漫反射贴图\n"
                 "newmtl cube_mat\n"
@@ -172,7 +172,7 @@ def write_sphere_obj(directory, stacks=32, slices=48, radius=1.0):
         f.write("\n".join(lines) + "\n")
 
     # 无贴图材质：只有漫反射颜色。Assimp 读不到 map_Kd 时，
-    # gl::Material::albedo 为空，着色器回退到 baseColor（Kd）。
+    # gfx::Material::albedo 为空，着色器回退到 baseColor（Kd）。
     with open(os.path.join(directory, "sphere.mtl"), "w", encoding="utf-8") as f:
         f.write("# 球体材质 —— 纯色（无贴图），用于演示材质标量回退\n"
                 "newmtl sphere_mat\n"

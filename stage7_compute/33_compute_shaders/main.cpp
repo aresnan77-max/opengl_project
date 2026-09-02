@@ -76,14 +76,14 @@ std::string findAssetsRoot() {
 }  // namespace
 
 int main() {
-    gl::Window window({"L33 — 计算着色器：GPU 通用计算", 1024, 1024});
+    gfx::Window window({"L33 — 计算着色器：GPU 通用计算", 1024, 1024});
 
     const std::string assets = findAssetsRoot();
     const std::string sh = assets + "/shaders/";
 
     // 计算着色器自成一个 program，用专门的静态工厂构造。
-    gl::Shader compute = gl::Shader::computeFromFile(sh + "compute_image.comp");
-    gl::Shader blit(sh + "post.vert", sh + "blit.frag");
+    gfx::Shader compute = gfx::Shader::computeFromFile(sh + "compute_image.comp");
+    gfx::Shader blit(sh + "post.vert", sh + "blit.frag");
     if (!compute.valid() || !blit.valid()) return 1;
 
     // --- 打印硬件的计算能力上限 -------------------------------------------
@@ -114,9 +114,9 @@ int main() {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    gl::labelObject(GL_TEXTURE, "L33.computeImage", image);
+    gfx::labelObject(GL_TEXTURE, "L33.computeImage", image);
 
-    gl::Mesh screenQuad(gl::geometry::quad(2.0f), "L33.screenQuad");
+    gfx::Mesh screenQuad(gfx::geometry::quad(2.0f), "L33.screenQuad");
 
     int  mode      = 1;
     bool tinyGroup = false;
@@ -143,7 +143,7 @@ int main() {
         const float t = static_cast<float>(glfwGetTime());
 
         // ============ 第 1 段：计算 pass ============
-        gl::pushDebugGroup("L33.compute");
+        gfx::pushDebugGroup("L33.compute");
         compute.use();
         compute.setFloat("uTime", t);
         compute.setInt("uMode", mode);
@@ -160,7 +160,7 @@ int main() {
         const int gx = tinyGroup ? groupsX / 16 : groupsX;
         const int gy = tinyGroup ? groupsY / 16 : groupsY;
         compute.dispatch(static_cast<GLuint>(gx), static_cast<GLuint>(gy), 1);
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // ============ 屏障：让计算的写入对后面的采样可见 ============
         // GL_SHADER_IMAGE_ACCESS_BARRIER_BIT 针对的是 imageStore 的写入；
@@ -168,7 +168,7 @@ int main() {
         glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
 
         // ============ 第 2 段：显示 pass ============
-        gl::pushDebugGroup("L33.blit");
+        gfx::pushDebugGroup("L33.blit");
         glViewport(0, 0, window.width(), window.height());
         glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
@@ -179,7 +179,7 @@ int main() {
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, image);
         screenQuad.draw();
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
     });
 
     std::printf("[L33] 画面完全由计算着色器逐像素写出，没有任何几何体参与着色。\n");

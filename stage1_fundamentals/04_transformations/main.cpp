@@ -130,7 +130,7 @@ GLuint makeCheckerTexture() {
 }  // namespace
 
 int main() {
-    gl::Window window({"L04 — Transformations", 1280, 720});
+    gfx::Window window({"L04 — Transformations", 1280, 720});
 
     // --- 几何体：一个矩形（以三角形带 TRIANGLE_STRIP 绘制）-------------------
     // 顶点顺序经过选择，使 GL_TRIANGLE_STRIP 产出环绕方向正确的矩形，

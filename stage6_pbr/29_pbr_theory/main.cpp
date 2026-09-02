@@ -104,21 +104,21 @@ const char* debugName(int mode) {
 }  // namespace
 
 int main() {
-    gl::Window window({"L29 — PBR 理论（Cook-Torrance BRDF）", 1280, 720});
+    gfx::Window window({"L29 — PBR 理论（Cook-Torrance BRDF）", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     const std::string assets = findAssetsRoot();
 
-    gl::Shader pbr(assets + "/shaders/pbr.vert",
+    gfx::Shader pbr(assets + "/shaders/pbr.vert",
                    assets + "/shaders/pbr_theory.frag");
-    gl::Shader lampShader(assets + "/shaders/flat.vert",
+    gfx::Shader lampShader(assets + "/shaders/flat.vert",
                           assets + "/shaders/flat.frag");
     if (!pbr.valid() || !lampShader.valid()) return 1;
 
-    gl::Mesh ball(gl::geometry::sphere(1.0f, 96, 48), "L29.ball");
-    gl::Mesh lamp(gl::geometry::sphere(0.06f, 16, 8), "L29.lamp");
+    gfx::Mesh ball(gfx::geometry::sphere(1.0f, 96, 48), "L29.ball");
+    gfx::Mesh lamp(gfx::geometry::sphere(0.06f, 16, 8), "L29.lamp");
 
-    gl::Camera camera(glm::vec3(0.0f, 0.0f, 4.0f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 0.0f, 4.0f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -90.0f, 0.0f);
     camera.setMovementSpeed(3.0f);
 
@@ -190,11 +190,11 @@ int main() {
     glEnable(GL_DEPTH_TEST);
 
     window.setFrameCallback([&](float dt) {
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
         camera.processKeyboard(m, dt);
 
         glClearColor(0.02f, 0.02f, 0.03f, 1.0f);
@@ -203,7 +203,7 @@ int main() {
         const glm::mat4 view = camera.viewMatrix();
         const glm::mat4 proj = camera.projectionMatrix(window.aspect());
 
-        gl::pushDebugGroup("L29.pbr");
+        gfx::pushDebugGroup("L29.pbr");
         pbr.use();
         pbr.setMat4("uView", view);
         pbr.setMat4("uProjection", proj);
@@ -220,7 +220,7 @@ int main() {
         pbr.setFloat("uAO", 1.0f);
         pbr.setInt("uDebugMode", debugMode);
         ball.draw();
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // 用小球标出四个光源的位置。
         lampShader.use();

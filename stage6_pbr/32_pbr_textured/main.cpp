@@ -93,48 +93,48 @@ GLuint newColorCubemap(int size, bool mipmaps) {
 
 struct Material {
     const char*    name;
-    gl::TexturePtr albedo, metallic, roughness;
+    gfx::TexturePtr albedo, metallic, roughness;
 };
 
 }  // namespace
 
 int main() {
-    gl::Window window({"L32 — 完整贴图 PBR 材质管线", 1280, 720});
+    gfx::Window window({"L32 — 完整贴图 PBR 材质管线", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     const std::string assets = findAssetsRoot();
     const std::string sh = assets + "/shaders/";
 
-    gl::Shader pbr(sh + "pbr_textured.vert", sh + "pbr_textured.frag");
-    gl::Shader eqShader(sh + "cubemap.vert", sh + "irradiance_convolution.frag");
-    gl::Shader prefilterShader(sh + "cubemap.vert", sh + "prefilter.frag");
-    gl::Shader brdfShader(sh + "brdf_lut.vert", sh + "brdf_lut.frag");
-    gl::Shader skybox(sh + "skybox.vert", sh + "skybox.frag");
-    gl::Shader lampShader(sh + "flat.vert", sh + "flat.frag");
+    gfx::Shader pbr(sh + "pbr_textured.vert", sh + "pbr_textured.frag");
+    gfx::Shader eqShader(sh + "cubemap.vert", sh + "irradiance_convolution.frag");
+    gfx::Shader prefilterShader(sh + "cubemap.vert", sh + "prefilter.frag");
+    gfx::Shader brdfShader(sh + "brdf_lut.vert", sh + "brdf_lut.frag");
+    gfx::Shader skybox(sh + "skybox.vert", sh + "skybox.frag");
+    gfx::Shader lampShader(sh + "flat.vert", sh + "flat.frag");
     if (!pbr.valid() || !eqShader.valid() || !prefilterShader.valid() ||
         !brdfShader.valid() || !skybox.valid() || !lampShader.valid()) {
         return 1;
     }
 
-    gl::Mesh cube(gl::geometry::cube(1.0f), "L32.cube");
-    gl::Mesh ball(gl::geometry::sphere(1.0f, 96, 48), "L32.ball");
-    gl::Mesh lamp(gl::geometry::sphere(0.15f, 16, 8), "L32.lamp");
-    gl::Mesh fsTri(gl::geometry::fullscreenTriangle(), "L32.fsTri");
+    gfx::Mesh cube(gfx::geometry::cube(1.0f), "L32.cube");
+    gfx::Mesh ball(gfx::geometry::sphere(1.0f, 96, 48), "L32.ball");
+    gfx::Mesh lamp(gfx::geometry::sphere(0.15f, 16, 8), "L32.lamp");
+    gfx::Mesh fsTri(gfx::geometry::fullscreenTriangle(), "L32.fsTri");
 
     // --- 材质贴图：albedo=sRGB，metallic/roughness/normal=线性 ---
     const std::string pbrDir = assets + "/textures/pbr/";
     std::array<Material, 2> materials = {{
         {"gold",
-         gl::Texture::loadFromFile(pbrDir + "gold/gold_albedo.png", true),
-         gl::Texture::loadFromFile(pbrDir + "gold/gold_metallic.png", false),
-         gl::Texture::loadFromFile(pbrDir + "gold/gold_roughness.png", false)},
+         gfx::Texture::loadFromFile(pbrDir + "gold/gold_albedo.png", true),
+         gfx::Texture::loadFromFile(pbrDir + "gold/gold_metallic.png", false),
+         gfx::Texture::loadFromFile(pbrDir + "gold/gold_roughness.png", false)},
         {"rusted_iron",
-         gl::Texture::loadFromFile(pbrDir + "rusted_iron/rusted_albedo.png", true),
-         gl::Texture::loadFromFile(pbrDir + "rusted_iron/rusted_metallic.png", false),
-         gl::Texture::loadFromFile(pbrDir + "rusted_iron/rusted_roughness.png", false)},
+         gfx::Texture::loadFromFile(pbrDir + "rusted_iron/rusted_albedo.png", true),
+         gfx::Texture::loadFromFile(pbrDir + "rusted_iron/rusted_metallic.png", false),
+         gfx::Texture::loadFromFile(pbrDir + "rusted_iron/rusted_roughness.png", false)},
     }};
-    gl::TexturePtr normalTex =
-        gl::Texture::loadFromFile(assets + "/textures/texgen/normal.png", false);
+    gfx::TexturePtr normalTex =
+        gfx::Texture::loadFromFile(assets + "/textures/texgen/normal.png", false);
     for (const auto& m : materials)
         if (!m.albedo || !m.metallic || !m.roughness) return 1;
     if (!normalTex) return 1;
@@ -142,7 +142,7 @@ int main() {
     // --- 环境立方体贴图（复用天空盒 + mipmap）---
     const std::string faces[6] = {"px.png", "nx.png", "py.png",
                                   "ny.png", "pz.png", "nz.png"};
-    gl::TexturePtr envMap = gl::Texture::loadCubemap(assets + "/textures/skybox", faces);
+    gfx::TexturePtr envMap = gfx::Texture::loadCubemap(assets + "/textures/skybox", faces);
     if (!envMap) return 1;
     glBindTexture(GL_TEXTURE_CUBE_MAP, envMap->id());
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
@@ -159,7 +159,7 @@ int main() {
     const GLuint irradianceMap = newColorCubemap(kIrradianceSize, false);
     const GLuint prefilterMap  = newColorCubemap(kPrefilterSize, true);
 
-    gl::pushDebugGroup("L32.ibl_precompute");
+    gfx::pushDebugGroup("L32.ibl_precompute");
     glBindFramebuffer(GL_FRAMEBUFFER, captureFBO);
     glBindRenderbuffer(GL_RENDERBUFFER, captureRBO);
     glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24,
@@ -216,13 +216,13 @@ int main() {
     fsTri.draw();
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    gl::popDebugGroup();
+    gfx::popDebugGroup();
     std::printf("[L32] IBL 预计算完成。\n");
 
     // =========================================================================
     // 运行时
     // =========================================================================
-    gl::Camera camera(glm::vec3(0.0f, 0.0f, 9.0f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 0.0f, 9.0f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -90.0f, 0.0f);
     camera.setMovementSpeed(5.0f);
 
@@ -261,11 +261,11 @@ int main() {
     const float spacing = 2.6f;
 
     window.setFrameCallback([&](float dt) {
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
         camera.processKeyboard(m, dt);
 
         glViewport(0, 0, window.width(), window.height());
@@ -276,7 +276,7 @@ int main() {
         const glm::mat4 proj = camera.projectionMatrix(window.aspect());
         const float t = static_cast<float>(glfwGetTime());
 
-        gl::pushDebugGroup("L32.textured");
+        gfx::pushDebugGroup("L32.textured");
         pbr.use();
         pbr.setMat4("uView", view);
         pbr.setMat4("uProjection", proj);
@@ -317,7 +317,7 @@ int main() {
                 ball.draw();
             }
         }
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         lampShader.use();
         lampShader.setMat4("uView", view);

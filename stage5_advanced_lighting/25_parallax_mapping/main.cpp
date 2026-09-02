@@ -95,31 +95,31 @@ const char* modeName(int m) {
 }  // namespace
 
 int main() {
-    gl::Window window({"L25 — 视差贴图（简单 / 陡峭 / POM）", 1280, 720});
+    gfx::Window window({"L25 — 视差贴图（简单 / 陡峭 / POM）", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     const std::string assets = findAssetsRoot();
 
-    gl::Shader shader(assets + "/shaders/parallax.vert",
+    gfx::Shader shader(assets + "/shaders/parallax.vert",
                       assets + "/shaders/parallax.frag");
-    gl::Shader lampShader(assets + "/shaders/flat.vert",
+    gfx::Shader lampShader(assets + "/shaders/flat.vert",
                           assets + "/shaders/flat.frag");
     if (!shader.valid() || !lampShader.valid()) return 1;
 
     // 数据贴图一律 srgb=false。
-    gl::TexturePtr normalTex =
-        gl::Texture::loadFromFile(assets + "/textures/texgen/normal.png", false);
-    gl::TexturePtr heightTex =
-        gl::Texture::loadFromFile(assets + "/textures/texgen/height.png", false);
+    gfx::TexturePtr normalTex =
+        gfx::Texture::loadFromFile(assets + "/textures/texgen/normal.png", false);
+    gfx::TexturePtr heightTex =
+        gfx::Texture::loadFromFile(assets + "/textures/texgen/height.png", false);
     if (!normalTex || !heightTex) return 1;
 
     // 只用一面墙：视差贴图的效果全靠「贴近 + 掠射」观察，
     // 场景里放太多东西反而分散注意力。
-    gl::Mesh wall(gl::geometry::quad(1.0f), "L25.wall");
-    gl::Mesh lamp(gl::geometry::sphere(0.05f, 16, 8), "L25.lamp");
+    gfx::Mesh wall(gfx::geometry::quad(1.0f), "L25.wall");
+    gfx::Mesh lamp(gfx::geometry::sphere(0.05f, 16, 8), "L25.lamp");
 
     // 初始相机故意压低、靠近墙面，一开机就处在能看出差别的位置。
-    gl::Camera camera(glm::vec3(0.0f, 0.15f, 1.6f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 0.15f, 1.6f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -80.0f, -8.0f);
     camera.setMovementSpeed(1.8f);
 
@@ -187,13 +187,13 @@ int main() {
     const glm::vec3 lightColor(1.0f, 0.95f, 0.85f);
 
     window.setFrameCallback([&](float dt) {
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
-        if (window.isKeyDown(GLFW_KEY_SPACE))      m |= gl::Camera::Movement::Up;
-        if (window.isKeyDown(GLFW_KEY_LEFT_SHIFT)) m |= gl::Camera::Movement::Down;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
+        if (window.isKeyDown(GLFW_KEY_SPACE))      m |= gfx::Camera::Movement::Up;
+        if (window.isKeyDown(GLFW_KEY_LEFT_SHIFT)) m |= gfx::Camera::Movement::Down;
         camera.processKeyboard(m, dt);
 
         if (animate) lightAngle += dt * 0.7f;
@@ -212,7 +212,7 @@ int main() {
         const glm::mat4 view = camera.viewMatrix();
         const glm::mat4 proj = camera.projectionMatrix(window.aspect());
 
-        gl::pushDebugGroup("L25.parallax");
+        gfx::pushDebugGroup("L25.parallax");
         shader.use();
         shader.setMat4("uView", view);
         shader.setMat4("uProjection", proj);
@@ -253,7 +253,7 @@ int main() {
             shader.setFloat("uUVScale", 1.0f);
             wall.draw();
         }
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         {
             lampShader.use();

@@ -20,7 +20,7 @@
 //   按索引顺序看它们是逆时针还是顺时针排列。约定（GL_CCW，默认）：
 //   逆时针 = 正面。所以模型的三角形索引顺序必须「从外部看是逆时针」，
 //   这是所有建模工具和几何生成器都遵守的惯例
-//   （gl::geometry 的立方体也是这样构造的）。
+//   （gfx::geometry 的立方体也是这样构造的）。
 //
 // 什么时候会踩坑：
 //   1. 单面几何体（草片、旗子、树叶、地面 quad）没有「里外」之分，
@@ -83,18 +83,18 @@ const char* cullFaceName(GLenum f) {
 }  // namespace
 
 int main() {
-    gl::Window window({"L19 — 面剔除", 1280, 720});
+    gfx::Window window({"L19 — 面剔除", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     const std::string assets = findAssetsRoot();
 
     // facing.frag 复用 lit.vert 的顶点输出。
-    gl::Shader shader(assets + "/shaders/lit.vert", assets + "/shaders/facing.frag");
+    gfx::Shader shader(assets + "/shaders/lit.vert", assets + "/shaders/facing.frag");
     if (!shader.valid()) return 1;
 
-    gl::Mesh cube(gl::geometry::cube(1.0f), "L19.cube");
-    gl::Mesh quad(gl::geometry::quad(1.0f), "L19.quad");
-    gl::Mesh sphere(gl::geometry::sphere(1.0f, 32, 16), "L19.sphere");
+    gfx::Mesh cube(gfx::geometry::cube(1.0f), "L19.cube");
+    gfx::Mesh quad(gfx::geometry::quad(1.0f), "L19.quad");
+    gfx::Mesh sphere(gfx::geometry::sphere(1.0f, 32, 16), "L19.sphere");
 
     const glm::vec3 lightDir(-0.35f, -1.0f, -0.45f);
 
@@ -107,7 +107,7 @@ int main() {
     };
     applyStaticUniforms();
 
-    gl::Camera camera(glm::vec3(0.0f, 1.0f, 7.5f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 1.0f, 7.5f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -90.0f, -5.0f);
     camera.setMovementSpeed(4.0f);
 
@@ -164,13 +164,13 @@ int main() {
     });
 
     window.setFrameCallback([&](float dt) {
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
-        if (window.isKeyDown(GLFW_KEY_SPACE))      m |= gl::Camera::Movement::Up;
-        if (window.isKeyDown(GLFW_KEY_LEFT_SHIFT)) m |= gl::Camera::Movement::Down;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
+        if (window.isKeyDown(GLFW_KEY_SPACE))      m |= gfx::Camera::Movement::Up;
+        if (window.isKeyDown(GLFW_KEY_LEFT_SHIFT)) m |= gfx::Camera::Movement::Down;
         camera.processKeyboard(m, dt);
 
         glClearColor(0.07f, 0.08f, 0.11f, 1.0f);
@@ -194,14 +194,14 @@ int main() {
         // --- 中间：一个大立方体，供相机走进去从内部观察 ----------------------
         // 开启剔背面时，从内部看到的全是背面 → 整个盒子「消失」，
         // 这正是「天空盒必须剔正面或干脆关剔除」的原因。
-        gl::pushDebugGroup("L19.room_cube");
+        gfx::pushDebugGroup("L19.room_cube");
         shader.setVec3("uColor", glm::vec3(0.55f, 0.6f, 0.7f));
         shader.setMat4("uModel", glm::scale(glm::mat4(1.0f), glm::vec3(4.0f)));
         cube.draw();
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // --- 左侧：正常的旋转立方体（对照组） --------------------------------
-        gl::pushDebugGroup("L19.normal_cube");
+        gfx::pushDebugGroup("L19.normal_cube");
         {
             glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(-2.4f, 0.0f, 0.0f));
             model = glm::rotate(model, t * 0.6f, glm::vec3(0.3f, 1.0f, 0.2f));
@@ -209,10 +209,10 @@ int main() {
             shader.setMat4("uModel", model);
             cube.draw();
         }
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // --- 右侧：可镜像的立方体，演示负缩放反转绕行方向 ---------------------
-        gl::pushDebugGroup("L19.mirrored_cube");
+        gfx::pushDebugGroup("L19.mirrored_cube");
         {
             glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(2.4f, 0.0f, 0.0f));
             model = glm::rotate(model, t * 0.6f, glm::vec3(0.3f, 1.0f, 0.2f));
@@ -227,13 +227,13 @@ int main() {
             shader.setMat4("uModel", model);
             cube.draw();
         }
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // --- 上方：单面 quad —— 剔除对「无里外」几何体的破坏 ------------------
         // 这片 quad 只有一层三角形，从背后看时它的绕行方向是反的，
         // 因此开启剔除后从一侧完全看不到它。真实项目中这类物体
         // （草、旗、树叶）必须单独关闭剔除。
-        gl::pushDebugGroup("L19.single_sided_quad");
+        gfx::pushDebugGroup("L19.single_sided_quad");
         {
             glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 2.6f, 0.0f));
             model = glm::rotate(model, t * 0.4f, glm::vec3(0.0f, 1.0f, 0.0f));
@@ -242,10 +242,10 @@ int main() {
             shader.setMat4("uModel", model);
             quad.draw();
         }
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // --- 下方：球体 —— 剔除节省的三角形量在曲面上最直观 -------------------
-        gl::pushDebugGroup("L19.sphere");
+        gfx::pushDebugGroup("L19.sphere");
         {
             glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -2.4f, 0.0f));
             model = glm::scale(model, glm::vec3(0.9f));
@@ -253,7 +253,7 @@ int main() {
             shader.setMat4("uModel", model);
             sphere.draw();
         }
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // 恢复默认，避免状态泄漏到下一帧。
         glDisable(GL_CULL_FACE);

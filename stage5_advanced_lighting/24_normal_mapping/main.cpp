@@ -174,35 +174,35 @@ const char* debugName(int d) {
 }  // namespace
 
 int main() {
-    gl::Window window({"L24 — 法线贴图（切线空间 / TBN）", 1280, 720});
+    gfx::Window window({"L24 — 法线贴图（切线空间 / TBN）", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     const std::string assets = findAssetsRoot();
 
-    gl::Shader shader(assets + "/shaders/normal_map.vert",
+    gfx::Shader shader(assets + "/shaders/normal_map.vert",
                       assets + "/shaders/normal_map.frag");
-    gl::Shader lampShader(assets + "/shaders/flat.vert",
+    gfx::Shader lampShader(assets + "/shaders/flat.vert",
                           assets + "/shaders/flat.frag");
     if (!shader.valid() || !lampShader.valid()) return 1;
 
     // --- 纹理 ---------------------------------------------------------------
     // srgb=false 是硬性要求：法线图与高度图都是**数据**，不是要显示的颜色。
     const std::string heightPath = assets + "/textures/texgen/height.png";
-    gl::TexturePtr normalTex =
-        gl::Texture::loadFromFile(assets + "/textures/texgen/normal.png", false);
-    gl::TexturePtr heightTex = gl::Texture::loadFromFile(heightPath, false);
+    gfx::TexturePtr normalTex =
+        gfx::Texture::loadFromFile(assets + "/textures/texgen/normal.png", false);
+    gfx::TexturePtr heightTex = gfx::Texture::loadFromFile(heightPath, false);
     if (!normalTex || !heightTex) return 1;
 
     const GLuint generatedNormal = buildNormalMapFromHeight(heightPath, 4.0f);
 
     // --- 几何 ---------------------------------------------------------------
     // quad 的切线是 T=(1,0,0)、B=(0,1,0)、N=(0,0,1)，正好是右手系。
-    gl::Mesh wall(gl::geometry::quad(1.0f), "L24.wall");
-    gl::Mesh sphere(gl::geometry::sphere(0.7f, 64, 32), "L24.sphere");
-    gl::Mesh box(gl::geometry::cube(1.0f), "L24.box");
-    gl::Mesh lamp(gl::geometry::sphere(0.06f, 16, 8), "L24.lamp");
+    gfx::Mesh wall(gfx::geometry::quad(1.0f), "L24.wall");
+    gfx::Mesh sphere(gfx::geometry::sphere(0.7f, 64, 32), "L24.sphere");
+    gfx::Mesh box(gfx::geometry::cube(1.0f), "L24.box");
+    gfx::Mesh lamp(gfx::geometry::sphere(0.06f, 16, 8), "L24.lamp");
 
-    gl::Camera camera(glm::vec3(0.0f, 0.4f, 3.4f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 0.4f, 3.4f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -90.0f, -5.0f);
     camera.setMovementSpeed(3.0f);
 
@@ -264,13 +264,13 @@ int main() {
     const glm::vec3 lightColor(1.0f, 0.95f, 0.85f);
 
     window.setFrameCallback([&](float dt) {
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
-        if (window.isKeyDown(GLFW_KEY_SPACE))      m |= gl::Camera::Movement::Up;
-        if (window.isKeyDown(GLFW_KEY_LEFT_SHIFT)) m |= gl::Camera::Movement::Down;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
+        if (window.isKeyDown(GLFW_KEY_SPACE))      m |= gfx::Camera::Movement::Up;
+        if (window.isKeyDown(GLFW_KEY_LEFT_SHIFT)) m |= gfx::Camera::Movement::Down;
         camera.processKeyboard(m, dt);
 
         if (animate) lightAngle += dt * 0.8f;
@@ -288,7 +288,7 @@ int main() {
         const glm::mat4 view = camera.viewMatrix();
         const glm::mat4 proj = camera.projectionMatrix(window.aspect());
 
-        gl::pushDebugGroup("L24.normal_mapping");
+        gfx::pushDebugGroup("L24.normal_mapping");
         shader.use();
         shader.setMat4("uView", view);
         shader.setMat4("uProjection", proj);
@@ -342,7 +342,7 @@ int main() {
             shader.setFloat("uUVScale", 1.0f);
             box.draw();
         }
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // 光源小球：知道光在哪，才能判断明暗是否合理。
         {

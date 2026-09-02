@@ -6,7 +6,7 @@
 
 #include <memory>
 
-namespace gl {
+namespace gfx {
 
 /**
  * @class Framebuffer
@@ -107,4 +107,4 @@ private:
 
 using FramebufferPtr = std::shared_ptr<Framebuffer>;
 
-}  // namespace gl
+}  // namespace gfx

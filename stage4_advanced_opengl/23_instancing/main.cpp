@@ -166,26 +166,26 @@ const char* modeName(int m) {
 }  // namespace
 
 int main() {
-    gl::Window window({"L23 — 实例化渲染", 1280, 720});
+    gfx::Window window({"L23 — 实例化渲染", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     const std::string assets = findAssetsRoot();
 
     // 三条路径，共用同一个 lit.frag —— 光照完全相同，
     // 差别只在「模型矩阵从哪来」，这样帧率对比才有意义。
-    gl::Shader naiveShader(assets + "/shaders/lit.vert",
+    gfx::Shader naiveShader(assets + "/shaders/lit.vert",
                            assets + "/shaders/lit.frag");
-    gl::Shader uniformShader(assets + "/shaders/instanced_uniform.vert",
+    gfx::Shader uniformShader(assets + "/shaders/instanced_uniform.vert",
                              assets + "/shaders/lit.frag");
-    gl::Shader arrayShader(assets + "/shaders/instanced.vert",
+    gfx::Shader arrayShader(assets + "/shaders/instanced.vert",
                            assets + "/shaders/lit.frag");
     if (!naiveShader.valid() || !uniformShader.valid() || !arrayShader.valid()) {
         return 1;
     }
 
-    gl::Mesh planet(gl::geometry::sphere(2.6f, 48, 24), "L23.planet");
-    gl::Mesh rockCube(gl::geometry::cube(1.0f), "L23.rockCube");
-    gl::Mesh rockIco(gl::geometry::icosphere(0.7f, 1), "L23.rockIco");
+    gfx::Mesh planet(gfx::geometry::sphere(2.6f, 48, 24), "L23.planet");
+    gfx::Mesh rockCube(gfx::geometry::cube(1.0f), "L23.rockCube");
+    gfx::Mesh rockIco(gfx::geometry::icosphere(0.7f, 1), "L23.rockIco");
 
     // --- 实例数据缓冲 -------------------------------------------------------
     // 按**最大**档位一次性分配，之后换档只用 glBufferSubData 改内容，
@@ -201,12 +201,12 @@ int main() {
     glBufferData(GL_ARRAY_BUFFER,
                  static_cast<GLsizeiptr>(maxInstances * sizeof(glm::mat4)),
                  nullptr, GL_DYNAMIC_DRAW);
-    gl::labelObject(GL_BUFFER, "L23.instanceVBO", instanceVBO);
+    gfx::labelObject(GL_BUFFER, "L23.instanceVBO", instanceVBO);
 
     // 把实例属性挂到**每一个**会被实例化绘制的网格 VAO 上。
     // 属性指针和 divisor 都属于 VAO 状态，所以换网格就要重配一次 ——
     // 这也解释了为什么引擎通常把「网格 + 实例缓冲」打包成一个渲染批次对象。
-    auto attachInstanceAttribs = [&](const gl::Mesh& mesh) {
+    auto attachInstanceAttribs = [&](const gfx::Mesh& mesh) {
         glBindVertexArray(mesh.vao());
         glBindBuffer(GL_ARRAY_BUFFER, instanceVBO);
         for (int col = 0; col < 4; ++col) {
@@ -242,7 +242,7 @@ int main() {
                 maxVertexAttribs);
 
     auto applyStaticUniforms = [&] {
-        for (gl::Shader* s : {&naiveShader, &uniformShader, &arrayShader}) {
+        for (gfx::Shader* s : {&naiveShader, &uniformShader, &arrayShader}) {
             s->use();
             s->setBool("uHasTexture", false);
         }
@@ -250,7 +250,7 @@ int main() {
     };
     applyStaticUniforms();
 
-    gl::Camera camera(glm::vec3(0.0f, 4.5f, 16.0f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 4.5f, 16.0f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -90.0f, -14.0f);
     camera.setMovementSpeed(8.0f);
 
@@ -343,13 +343,13 @@ int main() {
     int    fpsFrames = 0;
 
     window.setFrameCallback([&](float dt) {
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
-        if (window.isKeyDown(GLFW_KEY_SPACE))      m |= gl::Camera::Movement::Up;
-        if (window.isKeyDown(GLFW_KEY_LEFT_SHIFT)) m |= gl::Camera::Movement::Down;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
+        if (window.isKeyDown(GLFW_KEY_SPACE))      m |= gfx::Camera::Movement::Up;
+        if (window.isKeyDown(GLFW_KEY_LEFT_SHIFT)) m |= gfx::Camera::Movement::Down;
         camera.processKeyboard(m, dt);
 
         glClearColor(0.015f, 0.02f, 0.04f, 1.0f);
@@ -364,10 +364,10 @@ int main() {
         const glm::mat4 proj = camera.projectionMatrix(window.aspect());
         const float t = static_cast<float>(glfwGetTime());
         const int  count = kCountLevels[level];
-        const gl::Mesh& rock = useIco ? rockIco : rockCube;
+        const gfx::Mesh& rock = useIco ? rockIco : rockCube;
 
         // --- 中央行星（普通绘制，作为参照物） ---------------------------------
-        gl::pushDebugGroup("L23.planet");
+        gfx::pushDebugGroup("L23.planet");
         naiveShader.use();
         naiveShader.setMat4("uView", view);
         naiveShader.setMat4("uProjection", proj);
@@ -379,15 +379,15 @@ int main() {
                             glm::rotate(glm::mat4(1.0f), t * 0.06f,
                                         glm::vec3(0.0f, 1.0f, 0.0f)));
         planet.draw();
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // 动画开启时才需要每帧重算 + 上传。
         // 这一步是纯粹的 CPU + 传输开销，与用哪条绘制路径无关 ——
         // 开关它可以把「提交开销」和「数据更新开销」分离开来观察。
         if (animate && mode != 0) {
-            gl::pushDebugGroup("L23.upload");
+            gfx::pushDebugGroup("L23.upload");
             uploadMatrices(count, t);
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         }
 
         const glm::vec3 rockColor(0.55f, 0.48f, 0.42f);
@@ -396,7 +396,7 @@ int main() {
             // 路径 A：最朴素的写法。每个实例一次 uniform 设置 + 一次 draw call。
             // 三角形总量与实例化路径完全相同，但帧率会低一个数量级 ——
             // 说明瓶颈根本不在 GPU 画三角形，而在 CPU 提交命令。
-            gl::pushDebugGroup("L23.naive_loop");
+            gfx::pushDebugGroup("L23.naive_loop");
             const int drawn = glm::min(count, kNaiveCap);
             naiveShader.use();
             naiveShader.setVec3("uColor", rockColor);
@@ -406,12 +406,12 @@ int main() {
                                                    t, animate));
                 rock.draw();
             }
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
 
         } else if (mode == 1) {
             // 路径 B：uniform 数组 + gl_InstanceID。
             // 一次 draw call，但能画的数量被 uniform 容量卡死在 64 个。
-            gl::pushDebugGroup("L23.uniform_array");
+            gfx::pushDebugGroup("L23.uniform_array");
             const int drawn = glm::min(count, kUniformCapacity);
             uniformShader.use();
             uniformShader.setMat4("uView", view);
@@ -425,12 +425,12 @@ int main() {
                                    reinterpret_cast<const GLfloat*>(matrices.data()));
             }
             rock.drawInstanced(drawn);
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
 
         } else {
             // 路径 C：实例化数组。矩阵早就在显存里，
             // 每帧只需要一次 draw call，实例数再大也不改变 CPU 侧成本。
-            gl::pushDebugGroup("L23.instanced_array");
+            gfx::pushDebugGroup("L23.instanced_array");
             arrayShader.use();
             arrayShader.setMat4("uView", view);
             arrayShader.setMat4("uProjection", proj);
@@ -438,7 +438,7 @@ int main() {
             arrayShader.setVec3("uViewPos", camera.position());
             arrayShader.setVec3("uColor", rockColor);
             rock.drawInstanced(count);
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         }
 
         fpsTimer += dt;

@@ -100,7 +100,7 @@ GLuint makeCheckerTexture(int size = 64, int cell = 8) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glGenerateMipmap(GL_TEXTURE_2D);
-    gl::labelObject(GL_TEXTURE, "L18.checker", t);
+    gfx::labelObject(GL_TEXTURE, "L18.checker", t);
     return t;
 }
 
@@ -140,7 +140,7 @@ GLuint makeGrassTexture(int size = 128) {
     // 远处的草会整体变淡甚至被 cutoff 抹掉。
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    gl::labelObject(GL_TEXTURE, "L18.grass", t);
+    gfx::labelObject(GL_TEXTURE, "L18.grass", t);
     return t;
 }
 
@@ -169,25 +169,25 @@ GLuint makeGlassTexture(int size = 128) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    gl::labelObject(GL_TEXTURE, "L18.glass", t);
+    gfx::labelObject(GL_TEXTURE, "L18.glass", t);
     return t;
 }
 
 }  // namespace
 
 int main() {
-    gl::Window window({"L18 — 混合（透明与排序）", 1280, 720});
+    gfx::Window window({"L18 — 混合（透明与排序）", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     const std::string assets = findAssetsRoot();
 
     // blend.frag 复用 lit.vert 的输出（vFragPos/vNormal/vUV）。
-    gl::Shader shader(assets + "/shaders/lit.vert", assets + "/shaders/blend.frag");
+    gfx::Shader shader(assets + "/shaders/lit.vert", assets + "/shaders/blend.frag");
     if (!shader.valid()) return 1;
 
-    gl::Mesh floorMesh(gl::geometry::plane(24.0f, 24.0f, 1, 1), "L18.floor");
-    gl::Mesh cube(gl::geometry::cube(1.0f), "L18.cube");
-    gl::Mesh quad(gl::geometry::quad(1.0f), "L18.quad");
+    gfx::Mesh floorMesh(gfx::geometry::plane(24.0f, 24.0f, 1, 1), "L18.floor");
+    gfx::Mesh cube(gfx::geometry::cube(1.0f), "L18.cube");
+    gfx::Mesh quad(gfx::geometry::quad(1.0f), "L18.quad");
 
     const GLuint checker = makeCheckerTexture();
     const GLuint grass   = makeGrassTexture();
@@ -203,7 +203,7 @@ int main() {
     };
     applyStaticUniforms();
 
-    gl::Camera camera(glm::vec3(0.0f, 2.0f, 9.0f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 2.0f, 9.0f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -90.0f, -8.0f);
     camera.setMovementSpeed(5.0f);
 
@@ -290,11 +290,11 @@ int main() {
     sortedGlass.reserve(glassPos.size());
 
     window.setFrameCallback([&](float dt) {
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
         camera.processKeyboard(m, dt);
 
         glClearColor(0.07f, 0.08f, 0.11f, 1.0f);
@@ -312,7 +312,7 @@ int main() {
         // =====================================================================
         // 第 1 遍：不透明几何体。先画，让深度缓冲填上正确的遮挡信息。
         // =====================================================================
-        gl::pushDebugGroup("L18.opaque");
+        gfx::pushDebugGroup("L18.opaque");
         shader.setInt("uAlphaMode", 0);
         shader.setBool("uHasTexture", true);
 
@@ -333,14 +333,14 @@ int main() {
             shader.setVec3("uColor", glm::vec3(0.85f, 0.4f, 0.3f));
             cube.draw();
         }
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // =====================================================================
         // 第 2 遍：草（alpha 裁剪）。
         // 裁剪路线不需要排序也不需要关深度写入 —— 这正是它的最大优势，
         // 所以可以和不透明物体一样随便画。
         // =====================================================================
-        gl::pushDebugGroup("L18.grass_cutout");
+        gfx::pushDebugGroup("L18.grass_cutout");
         shader.setInt("uAlphaMode", grassCutout ? 1 : 2);
         shader.setBool("uHasTexture", true);
         shader.setFloat("uUVScale", 1.0f);
@@ -364,12 +364,12 @@ int main() {
             }
         }
         glDisable(GL_BLEND);
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // =====================================================================
         // 第 3 遍：玻璃（alpha 混合）。必须最后画，且由远及近。
         // =====================================================================
-        gl::pushDebugGroup("L18.glass_blend");
+        gfx::pushDebugGroup("L18.glass_blend");
         sortedGlass.assign(glassPos.begin(), glassPos.end());
         if (sortEnabled) {
             // 按到相机的距离**降序**排列 = 由远及近绘制。
@@ -407,7 +407,7 @@ int main() {
         // 恢复默认状态，避免影响下一帧的清屏与不透明 pass。
         glDepthMask(GL_TRUE);
         glDisable(GL_BLEND);
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
     });
 
     window.run();

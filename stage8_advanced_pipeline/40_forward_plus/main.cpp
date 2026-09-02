@@ -121,14 +121,14 @@ const char* modeName(int mode) {
 /// 深度必须是纹理而不是渲染缓冲（RBO）——剔除用的计算着色器要
 /// texelFetch 它。RBO 不能被采样，这是两者的关键区别。
 struct RenderTarget {
-    std::unique_ptr<gl::Framebuffer> fbo;
-    gl::TexturePtr color;
-    gl::TexturePtr depth;
+    std::unique_ptr<gfx::Framebuffer> fbo;
+    gfx::TexturePtr color;
+    gfx::TexturePtr depth;
     int width = 0;
     int height = 0;
 };
 
-void forceNearest(const gl::TexturePtr& tex) {
+void forceNearest(const gfx::TexturePtr& tex) {
     glBindTexture(GL_TEXTURE_2D, tex->id());
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -140,14 +140,14 @@ RenderTarget createRenderTarget(int width, int height) {
     rt.width  = width;
     rt.height = height;
 
-    rt.color = gl::Texture::createEmpty2D(width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
+    rt.color = gfx::Texture::createEmpty2D(width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
     // 32 位浮点深度：剔除要用它反推视图空间距离，精度越高分块范围越准。
-    rt.depth = gl::Texture::createEmpty2D(width, height, GL_DEPTH_COMPONENT32F,
+    rt.depth = gfx::Texture::createEmpty2D(width, height, GL_DEPTH_COMPONENT32F,
                                           GL_DEPTH_COMPONENT, GL_FLOAT);
     forceNearest(rt.color);
     forceNearest(rt.depth);
 
-    rt.fbo = std::make_unique<gl::Framebuffer>(width, height);
+    rt.fbo = std::make_unique<gfx::Framebuffer>(width, height);
     rt.fbo->bind();
     rt.fbo->attachColor(rt.color);
     rt.fbo->attachDepthTexture(rt.depth);
@@ -183,14 +183,14 @@ TileBuffers createTileBuffers(int width, int height) {
     glBufferData(GL_SHADER_STORAGE_BUFFER,
                  static_cast<GLsizeiptr>(total) * kMaxLightsPerTile * sizeof(GLuint),
                  nullptr, GL_DYNAMIC_COPY);
-    gl::labelObject(GL_BUFFER, "L40.tileLightIndices", tb.lightIndices);
+    gfx::labelObject(GL_BUFFER, "L40.tileLightIndices", tb.lightIndices);
 
     glGenBuffers(1, &tb.counts);
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, tb.counts);
     glBufferData(GL_SHADER_STORAGE_BUFFER,
                  static_cast<GLsizeiptr>(total) * sizeof(GLuint),
                  nullptr, GL_DYNAMIC_COPY);
-    gl::labelObject(GL_BUFFER, "L40.tileLightCount", tb.counts);
+    gfx::labelObject(GL_BUFFER, "L40.tileLightCount", tb.counts);
 
     const double mb = static_cast<double>(total) * kMaxLightsPerTile * sizeof(GLuint)
                     / (1024.0 * 1024.0);
@@ -202,14 +202,14 @@ TileBuffers createTileBuffers(int width, int height) {
 }  // namespace
 
 int main() {
-    gl::Window::Config cfg;
+    gfx::Window::Config cfg;
     cfg.title  = "L40 — Forward+ Rendering";
     cfg.width  = 1280;
     cfg.height = 720;
     cfg.vsync  = false;   // 同 L39：要靠帧时间对比路径开销
-    gl::Window window(cfg);
+    gfx::Window window(cfg);
 
-    gl::enableDebugOutput();
+    gfx::enableDebugOutput();
 
     GLint maxSharedMemory = 0;
     glGetIntegerv(GL_MAX_COMPUTE_SHARED_MEMORY_SIZE, &maxSharedMemory);
@@ -221,10 +221,10 @@ int main() {
     // 着色器
     // =========================================================================
     const std::string sh = "assets/shaders/";
-    gl::Shader depthPass(sh + "gbuffer.vert", sh + "depth_only.frag");
-    gl::Shader shadePass(sh + "gbuffer.vert", sh + "forward_plus.frag");
-    gl::Shader lightMarker(sh + "flat.vert",  sh + "flat.frag");
-    gl::Shader culler = gl::Shader::computeFromFile(sh + "light_cull.comp");
+    gfx::Shader depthPass(sh + "gbuffer.vert", sh + "depth_only.frag");
+    gfx::Shader shadePass(sh + "gbuffer.vert", sh + "forward_plus.frag");
+    gfx::Shader lightMarker(sh + "flat.vert",  sh + "flat.frag");
+    gfx::Shader culler = gfx::Shader::computeFromFile(sh + "light_cull.comp");
     if (!depthPass.valid() || !shadePass.valid() || !lightMarker.valid() || !culler.valid()) {
         std::fprintf(stderr, "[L40] 着色器编译失败。\n");
         return 1;
@@ -233,15 +233,15 @@ int main() {
     // =========================================================================
     // 网格与贴图
     // =========================================================================
-    gl::Mesh cube(gl::geometry::cube(1.0f), "L40.cube");
-    gl::Mesh sphere(gl::geometry::sphere(0.5f, 24, 12), "L40.sphere");
-    gl::Mesh torus(gl::geometry::torus(0.35f, 0.15f, 24, 12), "L40.torus");
-    gl::Mesh ground(gl::geometry::plane(1.0f, 1.0f, 1, 1), "L40.ground");
-    gl::Mesh marker(gl::geometry::sphere(0.5f, 8, 6), "L40.lightMarker");
-    const gl::Mesh* meshes[3] = {&cube, &sphere, &torus};
+    gfx::Mesh cube(gfx::geometry::cube(1.0f), "L40.cube");
+    gfx::Mesh sphere(gfx::geometry::sphere(0.5f, 24, 12), "L40.sphere");
+    gfx::Mesh torus(gfx::geometry::torus(0.35f, 0.15f, 24, 12), "L40.torus");
+    gfx::Mesh ground(gfx::geometry::plane(1.0f, 1.0f, 1, 1), "L40.ground");
+    gfx::Mesh marker(gfx::geometry::sphere(0.5f, 8, 6), "L40.lightMarker");
+    const gfx::Mesh* meshes[3] = {&cube, &sphere, &torus};
 
-    gl::TexturePtr albedoTex =
-        gl::Texture::loadFromFile("assets/models/cube/checker.png", true, true);
+    gfx::TexturePtr albedoTex =
+        gfx::Texture::loadFromFile("assets/models/cube/checker.png", true, true);
     if (!albedoTex) {
         std::fprintf(stderr, "[L40] 贴图加载失败。\n");
         return 1;
@@ -321,7 +321,7 @@ int main() {
     glBufferData(GL_SHADER_STORAGE_BUFFER,
                  static_cast<GLsizeiptr>(lights.size() * sizeof(Light)),
                  lights.data(), GL_DYNAMIC_DRAW);
-    gl::labelObject(GL_BUFFER, "L40.lightSSBO", lightSsbo);
+    gfx::labelObject(GL_BUFFER, "L40.lightSSBO", lightSsbo);
 
     // =========================================================================
     // 渲染目标与分块缓冲
@@ -332,7 +332,7 @@ int main() {
     // =========================================================================
     // 相机与交互
     // =========================================================================
-    gl::Camera camera(glm::vec3(0.0f, 7.0f, 30.0f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 7.0f, 30.0f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -90.0f, -12.0f);
     camera.setMovementSpeed(14.0f);
     camera.setNearFar(0.5f, 150.0f);   // 近平面别太小：深度精度直接影响分块的深度范围
@@ -418,13 +418,13 @@ int main() {
 
     /// 提交整个场景。prepass 只需要位置，所以不设材质 uniform——否则
     /// depth_only.frag 里不存在的 uniform 会触发一堆 "not found" 警告。
-    auto drawScene = [&](gl::Shader& shader, bool withMaterial) {
+    auto drawScene = [&](gfx::Shader& shader, bool withMaterial) {
         if (withMaterial) {
             shader.setInt("uAlbedoTex", 0);
             albedoTex->bind(0);
         }
 
-        auto submit = [&](const SceneObject& o, const gl::Mesh& mesh) {
+        auto submit = [&](const SceneObject& o, const gfx::Mesh& mesh) {
             shader.setMat4("uModel", o.model);
             if (withMaterial) {
                 shader.setMat3("uNormalMatrix", o.normalMatrix);
@@ -442,13 +442,13 @@ int main() {
     };
 
     window.setFrameCallback([&](float dt) {
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
-        if (window.isKeyDown(GLFW_KEY_Q)) m |= gl::Camera::Movement::Down;
-        if (window.isKeyDown(GLFW_KEY_E)) m |= gl::Camera::Movement::Up;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
+        if (window.isKeyDown(GLFW_KEY_Q)) m |= gfx::Camera::Movement::Down;
+        if (window.isKeyDown(GLFW_KEY_E)) m |= gfx::Camera::Movement::Up;
         camera.processKeyboard(m, dt);
 
         const glm::mat4 view = camera.viewMatrix();
@@ -481,12 +481,12 @@ int main() {
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         if (useDepthPrepass) {
-            gl::pushDebugGroup("L40.depth_prepass");
+            gfx::pushDebugGroup("L40.depth_prepass");
             depthPass.use();
             depthPass.setMat4("uView", view);
             depthPass.setMat4("uProjection", proj);
             drawScene(depthPass, /*withMaterial=*/false);
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         }
         // 必须解绑：下一步计算着色器要采样这张深度纹理，而它此刻还是
         // 当前 FBO 的深度附件。同一张纹理同时作为附件和采样源是未定义行为。
@@ -496,7 +496,7 @@ int main() {
         // ② 剔除 pass：每个 tile 一个工作组
         // =====================================================================
         if (mode != 0) {
-            gl::pushDebugGroup("L40.light_cull");
+            gfx::pushDebugGroup("L40.light_cull");
             culler.use();
             culler.setInt("uDepthTex", 0);
             rt.depth->bind(0);
@@ -521,13 +521,13 @@ int main() {
 
             // 计算着色器写的是 SSBO，接下来片元着色器要读它 —— 必须有屏障。
             glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         }
 
         // =====================================================================
         // ③ 着色 pass
         // =====================================================================
-        gl::pushDebugGroup("L40.shading");
+        gfx::pushDebugGroup("L40.shading");
         rt.fbo->bind();
 
         if (useDepthPrepass) {
@@ -582,7 +582,7 @@ int main() {
         }
 
         rt.fbo->unbind();
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // 深度写入状态恢复默认，避免影响下一帧的清屏与预 pass。
         glDepthMask(GL_TRUE);

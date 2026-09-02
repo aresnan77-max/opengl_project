@@ -100,7 +100,7 @@ const char* shapeName(int s) {
 }  // namespace
 
 int main() {
-    gl::Window window({"L22 — 几何着色器（法线可视化与爆炸）", 1280, 720});
+    gfx::Window window({"L22 — 几何着色器（法线可视化与爆炸）", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     const std::string assets = findAssetsRoot();
@@ -109,21 +109,21 @@ int main() {
     //   explodeShader —— VS → GS(爆炸) → lit.frag
     //   normalShader  —— VS → GS(生成线段) → normal_lines.frag
     //   plainShader   —— VS → lit.frag（不经过 GS，用于对比开销）
-    gl::Shader explodeShader(assets + "/shaders/gs_pass.vert",
+    gfx::Shader explodeShader(assets + "/shaders/gs_pass.vert",
                              assets + "/shaders/lit.frag",
                              assets + "/shaders/explode.geom");
-    gl::Shader normalShader(assets + "/shaders/gs_pass.vert",
+    gfx::Shader normalShader(assets + "/shaders/gs_pass.vert",
                             assets + "/shaders/normal_lines.frag",
                             assets + "/shaders/normal_lines.geom");
-    gl::Shader plainShader(assets + "/shaders/lit.vert",
+    gfx::Shader plainShader(assets + "/shaders/lit.vert",
                            assets + "/shaders/lit.frag");
     if (!explodeShader.valid() || !normalShader.valid() || !plainShader.valid()) {
         return 1;
     }
 
-    gl::Mesh sphere(gl::geometry::sphere(1.0f, 48, 24), "L22.sphere");
-    gl::Mesh cube(gl::geometry::cube(1.4f), "L22.cube");
-    gl::Mesh torus(gl::geometry::torus(0.8f, 0.32f, 64, 32), "L22.torus");
+    gfx::Mesh sphere(gfx::geometry::sphere(1.0f, 48, 24), "L22.sphere");
+    gfx::Mesh cube(gfx::geometry::cube(1.4f), "L22.cube");
+    gfx::Mesh torus(gfx::geometry::torus(0.8f, 0.32f, 64, 32), "L22.torus");
 
     auto applyStaticUniforms = [&] {
         // lit.frag 在本课统一走「纯色」分支：注意力应放在几何变化上，
@@ -138,7 +138,7 @@ int main() {
     };
     applyStaticUniforms();
 
-    gl::Camera camera(glm::vec3(0.0f, 0.6f, 4.2f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 0.6f, 4.2f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -90.0f, -6.0f);
     camera.setMovementSpeed(3.5f);
 
@@ -219,13 +219,13 @@ int main() {
     const glm::vec3 lightDir = glm::normalize(glm::vec3(-0.4f, -0.8f, -0.5f));
 
     window.setFrameCallback([&](float dt) {
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
-        if (window.isKeyDown(GLFW_KEY_SPACE))      m |= gl::Camera::Movement::Up;
-        if (window.isKeyDown(GLFW_KEY_LEFT_SHIFT)) m |= gl::Camera::Movement::Down;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
+        if (window.isKeyDown(GLFW_KEY_SPACE))      m |= gfx::Camera::Movement::Up;
+        if (window.isKeyDown(GLFW_KEY_LEFT_SHIFT)) m |= gfx::Camera::Movement::Down;
         camera.processKeyboard(m, dt);
 
         glClearColor(0.05f, 0.06f, 0.09f, 1.0f);
@@ -246,11 +246,11 @@ int main() {
 
         glm::mat4 model = glm::rotate(glm::mat4(1.0f), t * 0.3f,
                                       glm::vec3(0.25f, 1.0f, 0.15f));
-        const gl::Mesh& mesh = (shape == 1) ? cube : (shape == 2) ? torus : sphere;
+        const gfx::Mesh& mesh = (shape == 1) ? cube : (shape == 2) ? torus : sphere;
 
         // --- Pass 1：主体 ----------------------------------------------------
         if (useGeometry) {
-            gl::pushDebugGroup("L22.explode");
+            gfx::pushDebugGroup("L22.explode");
             explodeShader.use();
             explodeShader.setMat4("uModel", model);
             explodeShader.setMat4("uView", view);
@@ -259,12 +259,12 @@ int main() {
             explodeShader.setVec3("uLightDir", lightDir);
             explodeShader.setVec3("uViewPos", camera.position());
             mesh.draw();
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         } else {
             // 同样的网格、同样的片元着色器，只是少了 GS 这一环。
             // 视觉上除了不能爆炸没有区别 —— 这正是要对比的点：
             // GS 的开销来自管线结构本身，而不是它做了多少事。
-            gl::pushDebugGroup("L22.plain");
+            gfx::pushDebugGroup("L22.plain");
             plainShader.use();
             plainShader.setMat4("uModel", model);
             plainShader.setMat4("uView", view);
@@ -273,7 +273,7 @@ int main() {
             plainShader.setVec3("uLightDir", lightDir);
             plainShader.setVec3("uViewPos", camera.position());
             mesh.draw();
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         }
 
         // --- Pass 2：法线线段 -------------------------------------------------
@@ -281,7 +281,7 @@ int main() {
         // 线段完全由几何着色器凭空造出，CPU 侧没有任何额外的顶点数据。
         // 这就是 GS 用作调试工具时最大的好处 —— 零数据准备成本。
         if (normalMode != 0) {
-            gl::pushDebugGroup("L22.normal_lines");
+            gfx::pushDebugGroup("L22.normal_lines");
             normalShader.use();
             normalShader.setMat4("uModel", model);
             normalShader.setMat4("uView", view);
@@ -290,7 +290,7 @@ int main() {
             normalShader.setBool("uShowVertexNormals", normalMode == 1 || normalMode == 3);
             normalShader.setBool("uShowFaceNormals",   normalMode == 2 || normalMode == 3);
             mesh.draw();
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         }
     });
 

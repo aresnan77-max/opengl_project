@@ -3,7 +3,7 @@
 
 #include <cstdio>
 
-namespace gl {
+namespace gfx {
 
 Mesh::Mesh(const MeshData& data, const std::string& debugName) {
     if (data.vertices.empty()) {
@@ -72,9 +72,9 @@ Mesh::Mesh(const MeshData& data, const std::string& debugName) {
     // 解绑 VAO，防止别处的后续代码误修改本网格的顶点布局。
     glBindVertexArray(0);
 
-    gl::labelObject(GL_VERTEX_ARRAY, debugName, vao_);
-    gl::labelObject(GL_BUFFER, debugName + ".vbo", vbo_);
-    if (ebo_) gl::labelObject(GL_BUFFER, debugName + ".ebo", ebo_);
+    gfx::labelObject(GL_VERTEX_ARRAY, debugName, vao_);
+    gfx::labelObject(GL_BUFFER, debugName + ".vbo", vbo_);
+    if (ebo_) gfx::labelObject(GL_BUFFER, debugName + ".ebo", ebo_);
 }
 
 Mesh::~Mesh() {
@@ -112,4 +112,4 @@ void Mesh::drawInstanced(int instanceCount) const {
     glBindVertexArray(0);
 }
 
-}  // namespace gl
+}  // namespace gfx

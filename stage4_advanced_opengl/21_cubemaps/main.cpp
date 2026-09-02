@@ -32,7 +32,7 @@
 //      本课直接关掉剔除，简单可靠。
 //   3. 立方体贴图不能垂直翻转加载。普通 2D 纹理要翻转是为了对齐 UV
 //      原点，而立方体贴图用方向采样，翻转反而会让上下颠倒 ——
-//      gl::Texture::loadCubemap 内部已经处理好（关掉了 stb 的翻转）。
+//      gfx::Texture::loadCubemap 内部已经处理好（关掉了 stb 的翻转）。
 //
 // 操作方式：
 //   1           — 环境映射模式：反射 / 折射 / 反射+菲涅尔
@@ -90,30 +90,30 @@ const char* modeName(int m) {
 }  // namespace
 
 int main() {
-    gl::Window window({"L21 — 立方体贴图（天空盒与环境映射）", 1280, 720});
+    gfx::Window window({"L21 — 立方体贴图（天空盒与环境映射）", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     const std::string assets = findAssetsRoot();
 
-    gl::Shader skyShader(assets + "/shaders/skybox.vert", assets + "/shaders/skybox.frag");
+    gfx::Shader skyShader(assets + "/shaders/skybox.vert", assets + "/shaders/skybox.frag");
     // env_map.frag 复用 lit.vert 的顶点输出（世界空间位置 + 法线）。
-    gl::Shader envShader(assets + "/shaders/lit.vert",    assets + "/shaders/env_map.frag");
+    gfx::Shader envShader(assets + "/shaders/lit.vert",    assets + "/shaders/env_map.frag");
     if (!skyShader.valid() || !envShader.valid()) return 1;
 
     // 6 个面的文件名顺序必须是 [+X, -X, +Y, -Y, +Z, -Z]。
     const std::string faces[6] = {
         "px.png", "nx.png", "py.png", "ny.png", "pz.png", "nz.png",
     };
-    gl::TexturePtr skybox = gl::Texture::loadCubemap(assets + "/textures/skybox", faces);
+    gfx::TexturePtr skybox = gfx::Texture::loadCubemap(assets + "/textures/skybox", faces);
     if (!skybox || !skybox->id()) {
         std::fprintf(stderr, "[L21] 天空盒加载失败，检查 assets/textures/skybox。\n");
         return 1;
     }
 
-    gl::Mesh skyCube(gl::geometry::cube(1.0f), "L21.skyCube");
-    gl::Mesh sphere(gl::geometry::sphere(1.0f, 48, 24), "L21.sphere");
-    gl::Mesh cube(gl::geometry::cube(1.0f), "L21.cube");
-    gl::Mesh torus(gl::geometry::torus(0.55f, 0.22f, 48, 24), "L21.torus");
+    gfx::Mesh skyCube(gfx::geometry::cube(1.0f), "L21.skyCube");
+    gfx::Mesh sphere(gfx::geometry::sphere(1.0f, 48, 24), "L21.sphere");
+    gfx::Mesh cube(gfx::geometry::cube(1.0f), "L21.cube");
+    gfx::Mesh torus(gfx::geometry::torus(0.55f, 0.22f, 48, 24), "L21.torus");
 
     auto applyStaticUniforms = [&] {
         skyShader.use();
@@ -124,7 +124,7 @@ int main() {
     };
     applyStaticUniforms();
 
-    gl::Camera camera(glm::vec3(0.0f, 0.8f, 6.0f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 0.8f, 6.0f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -90.0f, -5.0f);
     camera.setMovementSpeed(4.0f);
 
@@ -182,7 +182,7 @@ int main() {
     // 天空盒 pass：抽成 lambda，因为要在「最先」和「最后」两个位置调用。
     auto drawSkybox = [&](const glm::mat4& view, const glm::mat4& proj) {
         if (!skyboxOn) return;
-        gl::pushDebugGroup("L21.skybox");
+        gfx::pushDebugGroup("L21.skybox");
 
         // 陷阱 1：深度 == 1.0 时也要通过，所以临时改成 GL_LEQUAL。
         glDepthFunc(GL_LEQUAL);
@@ -201,17 +201,17 @@ int main() {
         // 必须复原，否则影响后续/下一帧的实体几何（陷阱 1）。
         glDepthMask(GL_TRUE);
         glDepthFunc(GL_LESS);
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
     };
 
     window.setFrameCallback([&](float dt) {
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
-        if (window.isKeyDown(GLFW_KEY_SPACE))      m |= gl::Camera::Movement::Up;
-        if (window.isKeyDown(GLFW_KEY_LEFT_SHIFT)) m |= gl::Camera::Movement::Down;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
+        if (window.isKeyDown(GLFW_KEY_SPACE))      m |= gfx::Camera::Movement::Up;
+        if (window.isKeyDown(GLFW_KEY_LEFT_SHIFT)) m |= gfx::Camera::Movement::Down;
         camera.processKeyboard(m, dt);
 
         glClearColor(0.02f, 0.02f, 0.04f, 1.0f);
@@ -228,7 +228,7 @@ int main() {
         if (!skyboxLast) drawSkybox(view, proj);
 
         // --- 环境映射的三个物体 ----------------------------------------------
-        gl::pushDebugGroup("L21.env_objects");
+        gfx::pushDebugGroup("L21.env_objects");
         envShader.use();
         envShader.setMat4("uView", view);
         envShader.setMat4("uProjection", proj);
@@ -266,7 +266,7 @@ int main() {
             envShader.setMat4("uModel", model);
             torus.draw();
         }
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // 「最后画」的高效路径（默认）：此时深度缓冲已经填好，
         // 被物体占据的像素会被 GL_LEQUAL 直接挡掉，不进片元着色器。

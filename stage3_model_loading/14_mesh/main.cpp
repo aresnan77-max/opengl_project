@@ -72,13 +72,13 @@ std::string findAssetsRoot() {
 }  // namespace
 
 int main() {
-    gl::Window window({"L14 — Mesh 网格", 1280, 720});
+    gfx::Window window({"L14 — Mesh 网格", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     const std::string assets = findAssetsRoot();
 
     // 加载球体模型，然后*越过* Model 的便利接口，直接观察 Mesh 层。
-    gl::Model model(assets + "/models/sphere/sphere.obj");
+    gfx::Model model(assets + "/models/sphere/sphere.obj");
     if (!model.loaded()) {
         std::fprintf(stderr, "[L14] 模型加载失败。\n");
         return 1;
@@ -94,12 +94,12 @@ int main() {
     }
 
     // 纯色着色器：整个网格一个颜色，重点看形状而不是光照。
-    gl::Shader shader(assets + "/shaders/flat.vert",
+    gfx::Shader shader(assets + "/shaders/flat.vert",
                       assets + "/shaders/flat.frag");
     if (!shader.valid()) return 1;
 
-    gl::Camera camera(glm::vec3(0.0f, 0.0f, 3.0f));
-    camera.setMode(gl::Camera::Mode::Orbit);
+    gfx::Camera camera(glm::vec3(0.0f, 0.0f, 3.0f));
+    camera.setMode(gfx::Camera::Mode::Orbit);
     camera.setTarget(glm::vec3(0.0f));
     camera.setOrbitDistance(3.0f);
 

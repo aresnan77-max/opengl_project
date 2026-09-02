@@ -11,7 +11,7 @@
 #include <cstdio>
 #include <cstring>
 
-namespace gl {
+namespace gfx {
 
 Texture::Texture(GLenum target) : target_(target) {
     // 向驱动申请一个纹理“名字”（整数句柄）。此时还没有任何像素
@@ -78,7 +78,7 @@ TexturePtr Texture::loadFromFile(const std::string& path, bool srgb, bool genera
     // 像素数据已被上面的 glTexImage2D 拷入 GPU 内存，
     // stb_image 在 CPU 侧分配的缓冲区不再需要。
     stbi_image_free(data);
-    gl::labelObject(GL_TEXTURE, path, tex->id_);
+    gfx::labelObject(GL_TEXTURE, path, tex->id_);
     return tex;
 }
 
@@ -121,7 +121,7 @@ TexturePtr Texture::loadCubemap(const std::string& directory,
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
 
-    gl::labelObject(GL_TEXTURE, "cubemap", tex->id_);
+    gfx::labelObject(GL_TEXTURE, "cubemap", tex->id_);
     return tex;
 }
 
@@ -165,7 +165,7 @@ TexturePtr Texture::createEmptyCubemap(int size,
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
-    gl::labelObject(GL_TEXTURE, "empty_cubemap", tex->id());
+    gfx::labelObject(GL_TEXTURE, "empty_cubemap", tex->id());
     return tex;
 }
 
@@ -184,4 +184,4 @@ void Texture::unbind() const {
     glBindTexture(target_, 0);
 }
 
-}  // namespace gl
+}  // namespace gfx

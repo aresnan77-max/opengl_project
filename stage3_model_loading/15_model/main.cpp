@@ -5,7 +5,7 @@
 // 学习目标：
 //   * 走完一个模型的完整渲染路径：
 //       Model（一组 Mesh + 一组 Material）→ 逐网格绑定材质 → 绘制。
-//   * 理解 gl::Material 的“贴图优先、标量兜底”策略：
+//   * 理解 gfx::Material 的“贴图优先、标量兜底”策略：
 //       - 立方体的 MTL 里有 map_Kd → albedo 贴图生效（棋盘格）
 //       - 球体的 MTL 里只有 Kd 颜色 → 回退到 baseColor 纯色
 //   * 亲手写 Model::draw() 的“展开版”：遍历 meshes() + materials()，
@@ -65,14 +65,14 @@ std::string findAssetsRoot() {
 
 /// Model::draw() 的“展开版”：逐网格设置材质 uniform 后绘制。
 /// 这是本课的核心——看清便利接口背后到底发生了什么。
-void drawModelWithMaterials(const gl::Model& model, const gl::Shader& shader,
+void drawModelWithMaterials(const gfx::Model& model, const gfx::Shader& shader,
                             const glm::mat4& modelMat) {
     shader.setMat4("uModel", modelMat);
     const auto& meshes = model.meshes();
     const auto& materials = model.materials();
     for (size_t i = 0; i < meshes.size(); ++i) {
         if (i < materials.size()) {
-            const gl::Material& mat = materials[i];
+            const gfx::Material& mat = materials[i];
             // 贴图优先：有 albedo 贴图就绑到单元 0 并告诉着色器用它；
             // 否则把材质的 Kd 颜色作为 baseColor 兜底。
             if (mat.albedo) {
@@ -90,14 +90,14 @@ void drawModelWithMaterials(const gl::Model& model, const gl::Shader& shader,
 }  // namespace
 
 int main() {
-    gl::Window window({"L15 — Model 与材质", 1280, 720});
+    gfx::Window window({"L15 — Model 与材质", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     const std::string assets = findAssetsRoot();
 
     // --- 两个对比模型：带贴图的立方体 + 纯色的球体 -------------------------
-    gl::Model cube(assets + "/models/cube/cube.obj");
-    gl::Model sphere(assets + "/models/sphere/sphere.obj");
+    gfx::Model cube(assets + "/models/cube/cube.obj");
+    gfx::Model sphere(assets + "/models/sphere/sphere.obj");
     if (!cube.loaded() || !sphere.loaded()) {
         std::fprintf(stderr, "[L15] 模型加载失败，检查 assets 路径。\n");
         return 1;
@@ -105,7 +105,7 @@ int main() {
     std::printf("[L15] 立方体: %zu 网格（棋盘格贴图）; 球体: %zu 网格（纯色材质）\n",
                 cube.meshes().size(), sphere.meshes().size());
 
-    gl::Shader shader(assets + "/shaders/model_phong.vert",
+    gfx::Shader shader(assets + "/shaders/model_phong.vert",
                       assets + "/shaders/model_phong.frag");
     if (!shader.valid()) return 1;
 
@@ -118,8 +118,8 @@ int main() {
     shader.setVec3("uLightColor", glm::vec3(1.0f));
     shader.setFloat("uShininess", 64.0f);
 
-    gl::Camera camera(glm::vec3(0.0f, 1.0f, 5.0f));
-    camera.setMode(gl::Camera::Mode::Orbit);
+    gfx::Camera camera(glm::vec3(0.0f, 1.0f, 5.0f));
+    camera.setMode(gfx::Camera::Mode::Orbit);
     camera.setTarget(glm::vec3(0.0f, 0.0f, 0.0f));
     camera.setOrbitDistance(5.0f);
 

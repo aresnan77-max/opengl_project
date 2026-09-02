@@ -144,32 +144,32 @@ struct SceneObject {
     bool      useTexture;
     glm::vec3 color;
     float     uvScale;
-    const gl::Mesh* mesh;
+    const gfx::Mesh* mesh;
 };
 
 }  // namespace
 
 int main() {
-    gl::Window window({"L27 — 点光源阴影（深度立方体贴图）", 1280, 720});
+    gfx::Window window({"L27 — 点光源阴影（深度立方体贴图）", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     const std::string assets = findAssetsRoot();
 
     // 路线 B：VS → GS（分层）→ FS
-    gl::Shader depthGS(assets + "/shaders/point_depth_gs.vert",
+    gfx::Shader depthGS(assets + "/shaders/point_depth_gs.vert",
                        assets + "/shaders/point_depth.frag",
                        assets + "/shaders/point_depth.geom");
     // 路线 A：VS → FS，CPU 侧循环 6 次
-    gl::Shader depthPerFace(assets + "/shaders/point_depth.vert",
+    gfx::Shader depthPerFace(assets + "/shaders/point_depth.vert",
                             assets + "/shaders/point_depth.frag");
-    gl::Shader sceneShader(assets + "/shaders/point_shadow.vert",
+    gfx::Shader sceneShader(assets + "/shaders/point_shadow.vert",
                            assets + "/shaders/point_shadow.frag");
     if (!depthGS.valid() || !depthPerFace.valid() || !sceneShader.valid()) {
         return 1;
     }
 
     // --- 深度立方体贴图 -----------------------------------------------------
-    gl::TexturePtr depthCube = gl::Texture::createEmptyCubemap(
+    gfx::TexturePtr depthCube = gfx::Texture::createEmptyCubemap(
         kCubeSize, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_FLOAT);
     if (!depthCube) return 1;
     {
@@ -181,7 +181,7 @@ int main() {
         glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     }
 
-    gl::Framebuffer depthFBO(kCubeSize, kCubeSize);
+    gfx::Framebuffer depthFBO(kCubeSize, kCubeSize);
     depthFBO.bind();
     // 先按「整层挂载」检查一次完整性（分层渲染路线用的就是这种挂法）。
     // 注意是 glFramebufferTexture，**没有 2D** —— 带 2D 的版本只挂单面，
@@ -194,19 +194,19 @@ int main() {
     if (!depthFBO.checkComplete("L27.depth_cube_fbo")) return 1;
     depthFBO.unbind();
 
-    gl::TexturePtr checker =
-        gl::Texture::loadFromFile(assets + "/models/cube/checker.png", true);
+    gfx::TexturePtr checker =
+        gfx::Texture::loadFromFile(assets + "/models/cube/checker.png", true);
 
-    gl::Mesh room(gl::geometry::cube(1.0f), "L27.room");
-    gl::Mesh box(gl::geometry::cube(1.0f), "L27.box");
-    gl::Mesh ball(gl::geometry::sphere(0.45f, 48, 24), "L27.ball");
-    gl::Mesh lamp(gl::geometry::sphere(0.08f, 16, 8), "L27.lamp");
+    gfx::Mesh room(gfx::geometry::cube(1.0f), "L27.room");
+    gfx::Mesh box(gfx::geometry::cube(1.0f), "L27.box");
+    gfx::Mesh ball(gfx::geometry::sphere(0.45f, 48, 24), "L27.ball");
+    gfx::Mesh lamp(gfx::geometry::sphere(0.08f, 16, 8), "L27.lamp");
 
-    gl::Shader lampShader(assets + "/shaders/flat.vert",
+    gfx::Shader lampShader(assets + "/shaders/flat.vert",
                           assets + "/shaders/flat.frag");
     if (!lampShader.valid()) return 1;
 
-    gl::Camera camera(glm::vec3(0.0f, 0.0f, 5.0f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 0.0f, 5.0f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -90.0f, 0.0f);
     camera.setMovementSpeed(3.0f);
 
@@ -274,13 +274,13 @@ int main() {
     const glm::vec3 lightColor(1.0f, 0.96f, 0.88f);
 
     window.setFrameCallback([&](float dt) {
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
-        if (window.isKeyDown(GLFW_KEY_SPACE))      m |= gl::Camera::Movement::Up;
-        if (window.isKeyDown(GLFW_KEY_LEFT_SHIFT)) m |= gl::Camera::Movement::Down;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
+        if (window.isKeyDown(GLFW_KEY_SPACE))      m |= gfx::Camera::Movement::Up;
+        if (window.isKeyDown(GLFW_KEY_LEFT_SHIFT)) m |= gfx::Camera::Movement::Down;
         camera.processKeyboard(m, dt);
 
         if (animate) lightT += dt * 0.6f;
@@ -328,7 +328,7 @@ int main() {
         // =====================================================================
         // Pass 1：深度 —— 填满立方体贴图的 6 个面
         // =====================================================================
-        gl::pushDebugGroup("L27.depth_pass");
+        gfx::pushDebugGroup("L27.depth_pass");
         depthFBO.bind();      // 顺带把视口设成 1024x1024
         // 房间是从内部看的，深度 pass 里不能剔除背面，
         // 否则墙壁不会被记录，阴影会穿墙。
@@ -370,7 +370,7 @@ int main() {
             }
         }
         depthFBO.unbind();
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // =====================================================================
         // Pass 2：着色
@@ -381,7 +381,7 @@ int main() {
         glEnable(GL_DEPTH_TEST);
         glDisable(GL_CULL_FACE);   // 相机在房间内部，需要看到"背面"
 
-        gl::pushDebugGroup("L27.scene_pass");
+        gfx::pushDebugGroup("L27.scene_pass");
         sceneShader.use();
         sceneShader.setMat4("uView", camera.viewMatrix());
         sceneShader.setMat4("uProjection", camera.projectionMatrix(window.aspect()));
@@ -405,7 +405,7 @@ int main() {
             sceneShader.setFloat("uUVScale", o.uvScale);
             o.mesh->draw();
         }
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // 光源小球：影子都是从这里发出去的，标出来才好判断方向对不对。
         {

@@ -136,7 +136,7 @@ float radiusForLight(const glm::vec3& color) {
     return std::min((-kAttLinear + std::sqrt(disc)) / (2.0f * kAttQuadratic), 34.0f);
 }
 
-void forceNearest(const gl::TexturePtr& tex) {
+void forceNearest(const gfx::TexturePtr& tex) {
     glBindTexture(GL_TEXTURE_2D, tex->id());
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -326,14 +326,14 @@ private:
 // =============================================================================
 
 struct Offscreen {
-    std::unique_ptr<gl::Framebuffer> gbufferFbo;
-    gl::TexturePtr gPosition, gNormal, gAlbedoSpec;
-    std::unique_ptr<gl::Framebuffer> ssaoFbo, ssaoBlurFbo;
-    gl::TexturePtr ssaoTex, ssaoBlurTex;
-    std::unique_ptr<gl::Framebuffer> hdrFbo;
-    gl::TexturePtr hdrScene, hdrBright;
-    std::array<std::unique_ptr<gl::Framebuffer>, 2> bloomFbo;
-    std::array<gl::TexturePtr, 2> bloomTex;
+    std::unique_ptr<gfx::Framebuffer> gbufferFbo;
+    gfx::TexturePtr gPosition, gNormal, gAlbedoSpec;
+    std::unique_ptr<gfx::Framebuffer> ssaoFbo, ssaoBlurFbo;
+    gfx::TexturePtr ssaoTex, ssaoBlurTex;
+    std::unique_ptr<gfx::Framebuffer> hdrFbo;
+    gfx::TexturePtr hdrScene, hdrBright;
+    std::array<std::unique_ptr<gfx::Framebuffer>, 2> bloomFbo;
+    std::array<gfx::TexturePtr, 2> bloomTex;
 
     int width = 0, height = 0;
     int bloomWidth = 0, bloomHeight = 0;
@@ -346,13 +346,13 @@ Offscreen createOffscreen(int width, int height) {
     os.bloomWidth  = std::max(1, os.width / 2);
     os.bloomHeight = std::max(1, os.height / 2);
 
-    os.gPosition   = gl::Texture::createEmpty2D(os.width, os.height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
-    os.gNormal     = gl::Texture::createEmpty2D(os.width, os.height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
-    os.gAlbedoSpec = gl::Texture::createEmpty2D(os.width, os.height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
+    os.gPosition   = gfx::Texture::createEmpty2D(os.width, os.height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
+    os.gNormal     = gfx::Texture::createEmpty2D(os.width, os.height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
+    os.gAlbedoSpec = gfx::Texture::createEmpty2D(os.width, os.height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
     forceNearest(os.gPosition);
     forceNearest(os.gNormal);
     forceNearest(os.gAlbedoSpec);
-    os.gbufferFbo = std::make_unique<gl::Framebuffer>(os.width, os.height);
+    os.gbufferFbo = std::make_unique<gfx::Framebuffer>(os.width, os.height);
     os.gbufferFbo->bind();
     os.gbufferFbo->attachColor(os.gPosition);
     os.gbufferFbo->attachColor(os.gNormal);
@@ -361,25 +361,25 @@ Offscreen createOffscreen(int width, int height) {
     os.gbufferFbo->unbind();
     os.gbufferFbo->checkComplete("L43.gbuffer");
 
-    os.ssaoTex = gl::Texture::createEmpty2D(os.width, os.height, GL_R16F, GL_RED, GL_FLOAT);
+    os.ssaoTex = gfx::Texture::createEmpty2D(os.width, os.height, GL_R16F, GL_RED, GL_FLOAT);
     forceNearest(os.ssaoTex);
-    os.ssaoFbo = std::make_unique<gl::Framebuffer>(os.width, os.height);
+    os.ssaoFbo = std::make_unique<gfx::Framebuffer>(os.width, os.height);
     os.ssaoFbo->bind();
     os.ssaoFbo->attachColor(os.ssaoTex);
     os.ssaoFbo->unbind();
     os.ssaoFbo->checkComplete("L43.ssao");
 
-    os.ssaoBlurTex = gl::Texture::createEmpty2D(os.width, os.height, GL_R16F, GL_RED, GL_FLOAT);
+    os.ssaoBlurTex = gfx::Texture::createEmpty2D(os.width, os.height, GL_R16F, GL_RED, GL_FLOAT);
     forceNearest(os.ssaoBlurTex);
-    os.ssaoBlurFbo = std::make_unique<gl::Framebuffer>(os.width, os.height);
+    os.ssaoBlurFbo = std::make_unique<gfx::Framebuffer>(os.width, os.height);
     os.ssaoBlurFbo->bind();
     os.ssaoBlurFbo->attachColor(os.ssaoBlurTex);
     os.ssaoBlurFbo->unbind();
     os.ssaoBlurFbo->checkComplete("L43.ssaoBlur");
 
-    os.hdrScene  = gl::Texture::createEmpty2D(os.width, os.height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
-    os.hdrBright = gl::Texture::createEmpty2D(os.width, os.height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
-    os.hdrFbo = std::make_unique<gl::Framebuffer>(os.width, os.height);
+    os.hdrScene  = gfx::Texture::createEmpty2D(os.width, os.height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
+    os.hdrBright = gfx::Texture::createEmpty2D(os.width, os.height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
+    os.hdrFbo = std::make_unique<gfx::Framebuffer>(os.width, os.height);
     os.hdrFbo->bind();
     os.hdrFbo->attachColor(os.hdrScene);
     os.hdrFbo->attachColor(os.hdrBright);
@@ -389,9 +389,9 @@ Offscreen createOffscreen(int width, int height) {
 
     for (int i = 0; i < 2; ++i) {
         os.bloomTex[static_cast<size_t>(i)] =
-            gl::Texture::createEmpty2D(os.bloomWidth, os.bloomHeight, GL_RGBA16F,
+            gfx::Texture::createEmpty2D(os.bloomWidth, os.bloomHeight, GL_RGBA16F,
                                        GL_RGBA, GL_FLOAT);
-        auto fbo = std::make_unique<gl::Framebuffer>(os.bloomWidth, os.bloomHeight);
+        auto fbo = std::make_unique<gfx::Framebuffer>(os.bloomWidth, os.bloomHeight);
         fbo->bind();
         fbo->attachColor(os.bloomTex[static_cast<size_t>(i)]);
         fbo->unbind();
@@ -416,7 +416,7 @@ std::vector<glm::vec3> makeSsaoKernel(int count) {
     return kernel;
 }
 
-gl::TexturePtr makeNoiseTexture() {
+gfx::TexturePtr makeNoiseTexture() {
     std::mt19937 rng(909043);
     std::uniform_real_distribution<float> unit(0.0f, 1.0f);
     std::vector<glm::vec3> noise;
@@ -424,7 +424,7 @@ gl::TexturePtr makeNoiseTexture() {
     for (int i = 0; i < kNoiseDim * kNoiseDim; ++i) {
         noise.emplace_back(unit(rng) * 2.0f - 1.0f, unit(rng) * 2.0f - 1.0f, 0.0f);
     }
-    auto tex = gl::Texture::createEmpty2D(kNoiseDim, kNoiseDim, GL_RGBA16F, GL_RGB, GL_FLOAT);
+    auto tex = gfx::Texture::createEmpty2D(kNoiseDim, kNoiseDim, GL_RGBA16F, GL_RGB, GL_FLOAT);
     glBindTexture(GL_TEXTURE_2D, tex->id());
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kNoiseDim, kNoiseDim, GL_RGB, GL_FLOAT,
                     noise.data());
@@ -433,21 +433,21 @@ gl::TexturePtr makeNoiseTexture() {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glBindTexture(GL_TEXTURE_2D, 0);
-    gl::labelObject(GL_TEXTURE, "L43.ssaoNoise", tex->id());
+    gfx::labelObject(GL_TEXTURE, "L43.ssaoNoise", tex->id());
     return tex;
 }
 
 }  // namespace
 
 int main() {
-    gl::Window::Config cfg;
+    gfx::Window::Config cfg;
     cfg.title  = "L43 — Performance Profiling";
     cfg.width  = 1280;
     cfg.height = 720;
-    gl::Window window(cfg);
+    gfx::Window window(cfg);
 
-    gl::enableDebugOutput();
-    gl::printContextInfo();
+    gfx::enableDebugOutput();
+    gfx::printContextInfo();
 
     // GPU 计时查询依赖 GL_ARB_timer_query（GL 3.3 起进核心）。
     // 打印一下时间戳位数，让读者知道这个功能不是无条件可用的。
@@ -466,13 +466,13 @@ int main() {
     // 着色器：全部复用 L39~L42 已经写好的，本课不新增任何 GLSL
     // =========================================================================
     const std::string sh = "assets/shaders/";
-    gl::Shader shadowPass   (sh + "shadow_depth.vert", sh + "shadow_depth.frag");
-    gl::Shader geometryPass (sh + "gbuffer.vert",      sh + "gbuffer.frag");
-    gl::Shader ssaoPass     (sh + "post.vert",         sh + "ssao.frag");
-    gl::Shader ssaoBlurPass (sh + "post.vert",         sh + "ssao_blur.frag");
-    gl::Shader lightingPass (sh + "post.vert",         sh + "pipeline_lighting.frag");
-    gl::Shader bloomPass    (sh + "post.vert",         sh + "bloom_blur.frag");
-    gl::Shader compositePass(sh + "post.vert",         sh + "composite.frag");
+    gfx::Shader shadowPass   (sh + "shadow_depth.vert", sh + "shadow_depth.frag");
+    gfx::Shader geometryPass (sh + "gbuffer.vert",      sh + "gbuffer.frag");
+    gfx::Shader ssaoPass     (sh + "post.vert",         sh + "ssao.frag");
+    gfx::Shader ssaoBlurPass (sh + "post.vert",         sh + "ssao_blur.frag");
+    gfx::Shader lightingPass (sh + "post.vert",         sh + "pipeline_lighting.frag");
+    gfx::Shader bloomPass    (sh + "post.vert",         sh + "bloom_blur.frag");
+    gfx::Shader compositePass(sh + "post.vert",         sh + "composite.frag");
     if (!shadowPass.valid() || !geometryPass.valid() || !ssaoPass.valid()
         || !ssaoBlurPass.valid() || !lightingPass.valid() || !bloomPass.valid()
         || !compositePass.valid()) {
@@ -483,15 +483,15 @@ int main() {
     // =========================================================================
     // 网格与贴图
     // =========================================================================
-    gl::Mesh cube(gl::geometry::cube(1.0f), "L43.cube");
-    gl::Mesh sphere(gl::geometry::sphere(0.5f, 32, 16), "L43.sphere");
-    gl::Mesh torus(gl::geometry::torus(0.4f, 0.16f, 48, 24), "L43.torus");
-    gl::Mesh ground(gl::geometry::plane(1.0f, 1.0f, 1, 1), "L43.ground");
-    gl::Mesh fullscreen(gl::geometry::quad(2.0f), "L43.fullscreenQuad");
-    const gl::Mesh* meshes[3] = {&cube, &sphere, &torus};
+    gfx::Mesh cube(gfx::geometry::cube(1.0f), "L43.cube");
+    gfx::Mesh sphere(gfx::geometry::sphere(0.5f, 32, 16), "L43.sphere");
+    gfx::Mesh torus(gfx::geometry::torus(0.4f, 0.16f, 48, 24), "L43.torus");
+    gfx::Mesh ground(gfx::geometry::plane(1.0f, 1.0f, 1, 1), "L43.ground");
+    gfx::Mesh fullscreen(gfx::geometry::quad(2.0f), "L43.fullscreenQuad");
+    const gfx::Mesh* meshes[3] = {&cube, &sphere, &torus};
 
-    gl::TexturePtr albedoTex =
-        gl::Texture::loadFromFile("assets/models/cube/checker.png", true, true);
+    gfx::TexturePtr albedoTex =
+        gfx::Texture::loadFromFile("assets/models/cube/checker.png", true, true);
     if (!albedoTex) {
         std::fprintf(stderr, "[L43] 贴图加载失败。\n");
         return 1;
@@ -500,11 +500,11 @@ int main() {
     // =========================================================================
     // 阴影贴图
     // =========================================================================
-    gl::TexturePtr shadowMap =
-        gl::Texture::createEmpty2D(kShadowMapSize, kShadowMapSize,
+    gfx::TexturePtr shadowMap =
+        gfx::Texture::createEmpty2D(kShadowMapSize, kShadowMapSize,
                                    GL_DEPTH_COMPONENT32F, GL_DEPTH_COMPONENT, GL_FLOAT);
     forceNearest(shadowMap);
-    gl::Framebuffer shadowFbo(kShadowMapSize, kShadowMapSize);
+    gfx::Framebuffer shadowFbo(kShadowMapSize, kShadowMapSize);
     shadowFbo.bind();
     shadowFbo.attachDepthTexture(shadowMap);
     shadowFbo.unbind();
@@ -589,10 +589,10 @@ int main() {
     glBufferData(GL_SHADER_STORAGE_BUFFER,
                  static_cast<GLsizeiptr>(lights.size() * sizeof(Light)),
                  lights.data(), GL_DYNAMIC_DRAW);
-    gl::labelObject(GL_BUFFER, "L43.lightSSBO", lightSsbo);
+    gfx::labelObject(GL_BUFFER, "L43.lightSSBO", lightSsbo);
 
     const std::vector<glm::vec3> ssaoKernel = makeSsaoKernel(kSsaoKernelSize);
-    gl::TexturePtr noiseTex = makeNoiseTexture();
+    gfx::TexturePtr noiseTex = makeNoiseTexture();
 
     // =========================================================================
     // 负载旋钮：本课的实验变量
@@ -635,7 +635,7 @@ int main() {
     // =========================================================================
     // 相机
     // =========================================================================
-    gl::Camera camera(glm::vec3(0.0f, 12.0f, 26.0f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 12.0f, 26.0f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -90.0f, -24.0f);
     camera.setMovementSpeed(14.0f);
     camera.setNearFar(0.3f, 200.0f);
@@ -665,12 +665,12 @@ int main() {
     double cpuFrameMs  = 0.0;   // 两次帧回调之间的真实间隔（含 swap）
     double cpuSubmitMs = 0.0;   // CPU 把一帧的命令提交完所花的时间
 
-    auto drawScene = [&](gl::Shader& shader, bool withMaterial) {
+    auto drawScene = [&](gfx::Shader& shader, bool withMaterial) {
         if (withMaterial) {
             shader.setInt("uAlbedoTex", 0);
             albedoTex->bind(0);
         }
-        auto submit = [&](const SceneObject& o, const gl::Mesh& mesh) {
+        auto submit = [&](const SceneObject& o, const gfx::Mesh& mesh) {
             shader.setMat4("uModel", o.model);
             if (withMaterial) {
                 shader.setMat3("uNormalMatrix", o.normalMatrix);
@@ -882,13 +882,13 @@ int main() {
             }
         }
 
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
-        if (window.isKeyDown(GLFW_KEY_Q)) m |= gl::Camera::Movement::Down;
-        if (window.isKeyDown(GLFW_KEY_E)) m |= gl::Camera::Movement::Up;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
+        if (window.isKeyDown(GLFW_KEY_Q)) m |= gfx::Camera::Movement::Down;
+        if (window.isKeyDown(GLFW_KEY_E)) m |= gfx::Camera::Movement::Up;
         camera.processKeyboard(m, dt);
 
         view = camera.viewMatrix();
@@ -914,7 +914,7 @@ int main() {
         // ---- ① Shadow -------------------------------------------------------
         {
             ScopedGpuPass timed(profiler, kShadow);
-            gl::pushDebugGroup("L43.shadow");
+            gfx::pushDebugGroup("L43.shadow");
             shadowFbo.bind();
             glViewport(0, 0, kShadowMapSize, kShadowMapSize);
             glClear(GL_DEPTH_BUFFER_BIT);
@@ -922,13 +922,13 @@ int main() {
             shadowPass.setMat4("uLightSpaceMatrix", lightSpaceMatrix);
             drawScene(shadowPass, /*withMaterial=*/false);
             shadowFbo.unbind();
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         }
 
         // ---- ② G-Buffer -----------------------------------------------------
         {
             ScopedGpuPass timed(profiler, kGBuffer);
-            gl::pushDebugGroup("L43.gbuffer");
+            gfx::pushDebugGroup("L43.gbuffer");
             os.gbufferFbo->bind();
             glViewport(0, 0, os.width, os.height);
             glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
@@ -938,13 +938,13 @@ int main() {
             geometryPass.setMat4("uProjection", proj);
             drawScene(geometryPass, /*withMaterial=*/true);
             os.gbufferFbo->unbind();
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         }
 
         // ---- ③ SSAO ---------------------------------------------------------
         {
             ScopedGpuPass timed(profiler, kSsao);
-            gl::pushDebugGroup("L43.ssao");
+            gfx::pushDebugGroup("L43.ssao");
             os.ssaoFbo->bind();
             glViewport(0, 0, os.width, os.height);
             glClear(GL_COLOR_BUFFER_BIT);
@@ -970,13 +970,13 @@ int main() {
             ssaoPass.setMat4("uProjection", proj);
             drawFullscreen();
             os.ssaoFbo->unbind();
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         }
 
         // ---- ④ SSAO Blur ----------------------------------------------------
         {
             ScopedGpuPass timed(profiler, kSsaoBlur);
-            gl::pushDebugGroup("L43.ssao_blur");
+            gfx::pushDebugGroup("L43.ssao_blur");
             os.ssaoBlurFbo->bind();
             glViewport(0, 0, os.width, os.height);
             glClear(GL_COLOR_BUFFER_BIT);
@@ -985,13 +985,13 @@ int main() {
             os.ssaoTex->bind(0);
             drawFullscreen();
             os.ssaoBlurFbo->unbind();
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         }
 
         // ---- ⑤ Lighting -----------------------------------------------------
         {
             ScopedGpuPass timed(profiler, kLighting);
-            gl::pushDebugGroup("L43.lighting");
+            gfx::pushDebugGroup("L43.lighting");
             os.hdrFbo->bind();
             glViewport(0, 0, os.width, os.height);
             glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
@@ -1021,13 +1021,13 @@ int main() {
             lightingPass.setFloat("uBloomKnee", 0.6f);
             drawFullscreen();
             os.hdrFbo->unbind();
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         }
 
         // ---- ⑥ Bloom --------------------------------------------------------
         {
             ScopedGpuPass timed(profiler, kBloom);
-            gl::pushDebugGroup("L43.bloom");
+            gfx::pushDebugGroup("L43.bloom");
             glViewport(0, 0, os.bloomWidth, os.bloomHeight);
             const int totalPasses = bloomRounds * 2;
             if (totalPasses == 0) {
@@ -1060,13 +1060,13 @@ int main() {
                 }
                 bloomResult = horizontal ? 1u : 0u;
             }
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         }
 
         // ---- ⑦ Composite ----------------------------------------------------
         {
             ScopedGpuPass timed(profiler, kComposite);
-            gl::pushDebugGroup("L43.composite");
+            gfx::pushDebugGroup("L43.composite");
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
             // 离屏分辨率与窗口分辨率不一致时，这里靠归一化 UV 自动放大/缩小。
             // 这也是「动态分辨率」在真实引擎里的实现方式：负载一高就把离屏
@@ -1087,7 +1087,7 @@ int main() {
             compositePass.setInt("uTonemap", 1);
             compositePass.setInt("uMode", mode == 1 ? 3 : 0);
             drawFullscreen();
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         }
 
         profiler.endFrame();

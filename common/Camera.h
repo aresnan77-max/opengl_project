@@ -6,7 +6,7 @@
 
 #include <array>
 
-namespace gl {
+namespace gfx {
 
 /**
  * @class Camera
@@ -116,4 +116,4 @@ private:
     float orbitDistance_      = 5.0f;
 };
 
-}  // namespace gl
+}  // namespace gfx

@@ -62,19 +62,19 @@ GLuint buildProgram() {
             FragColor = vec4(uColor, 1.0);
         }
     )";
-    return gl::buildShaderProgram(vsSrc, fsSrc, "L16");
+    return gfx::buildShaderProgram(vsSrc, fsSrc, "L16");
 }
 
 }  // namespace
 
 int main() {
-    gl::Window window({"L16 — Depth Testing", 1280, 720});
+    gfx::Window window({"L16 — Depth Testing", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
-    gl::Mesh cube(gl::geometry::cube(1.0f), "cube");
+    gfx::Mesh cube(gfx::geometry::cube(1.0f), "cube");
     const GLuint program = buildProgram();
 
-    gl::Camera camera(glm::vec3(0.0f, 0.0f, 6.0f));
+    gfx::Camera camera(glm::vec3(0.0f, 0.0f, 6.0f));
     camera.setMovementSpeed(4.0f);
 
     // 深度测试默认是关闭的；显式开启，让 GPU 做正确的遮挡。
@@ -126,11 +126,11 @@ int main() {
         glClearColor(0.1f, 0.1f, 0.12f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (glfwGetKey(window.handle(), GLFW_KEY_W) == GLFW_PRESS) m |= gl::Camera::Movement::Forward;
-        if (glfwGetKey(window.handle(), GLFW_KEY_S) == GLFW_PRESS) m |= gl::Camera::Movement::Back;
-        if (glfwGetKey(window.handle(), GLFW_KEY_A) == GLFW_PRESS) m |= gl::Camera::Movement::Left;
-        if (glfwGetKey(window.handle(), GLFW_KEY_D) == GLFW_PRESS) m |= gl::Camera::Movement::Right;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (glfwGetKey(window.handle(), GLFW_KEY_W) == GLFW_PRESS) m |= gfx::Camera::Movement::Forward;
+        if (glfwGetKey(window.handle(), GLFW_KEY_S) == GLFW_PRESS) m |= gfx::Camera::Movement::Back;
+        if (glfwGetKey(window.handle(), GLFW_KEY_A) == GLFW_PRESS) m |= gfx::Camera::Movement::Left;
+        if (glfwGetKey(window.handle(), GLFW_KEY_D) == GLFW_PRESS) m |= gfx::Camera::Movement::Right;
         camera.processKeyboard(m, static_cast<float>(1.0f / 60.0));
 
         glUseProgram(program);

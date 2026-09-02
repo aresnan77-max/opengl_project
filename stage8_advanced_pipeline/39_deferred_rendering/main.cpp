@@ -25,7 +25,7 @@
 // ## 常见陷阱
 //   1. **忘了 glDrawBuffers**：FBO 默认只写 COLOR_ATTACHMENT0，片元着色器
 //      里 location 1/2 的输出被静默丢弃，法线图和颜色图全黑，且不报 GL
-//      错误。本课依赖 gl::Framebuffer::attachColor 自动维护这个声明。
+//      错误。本课依赖 gfx::Framebuffer::attachColor 自动维护这个声明。
 //   2. **位置/法线用了 RGBA8**：只有 [0,1] 和 8 位精度，世界坐标一存就烂。
 //      必须 RGBA16F 起步。
 //   3. **背景像素没做标记**：几何 pass 没覆盖到的像素，G-Buffer 里是清屏值。
@@ -123,10 +123,10 @@ const char* modeName(int mode) {
 
 /// G-Buffer 的三张纹理 + 一个 FBO 打包在一起，方便 resize 时整套重建。
 struct GBuffer {
-    std::unique_ptr<gl::Framebuffer> fbo;
-    gl::TexturePtr position;    // RGBA16F：世界坐标 + 「有几何」标记
-    gl::TexturePtr normal;      // RGBA16F：世界法线
-    gl::TexturePtr albedoSpec;  // RGBA8  ：漫反射颜色 + 高光强度
+    std::unique_ptr<gfx::Framebuffer> fbo;
+    gfx::TexturePtr position;    // RGBA16F：世界坐标 + 「有几何」标记
+    gfx::TexturePtr normal;      // RGBA16F：世界法线
+    gfx::TexturePtr albedoSpec;  // RGBA8  ：漫反射颜色 + 高光强度
     int width = 0;
     int height = 0;
 
@@ -139,7 +139,7 @@ struct GBuffer {
 /// G-Buffer 纹理必须用 GL_NEAREST。Texture::createEmpty2D 默认给的是
 /// GL_LINEAR（后处理场景需要），这里显式覆盖：位置和法线做线性插值
 /// 得到的是没有物理意义的平均值，一旦将来改成半分辨率就会出错。
-void forceNearest(const gl::TexturePtr& tex) {
+void forceNearest(const gfx::TexturePtr& tex) {
     glBindTexture(GL_TEXTURE_2D, tex->id());
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -153,16 +153,16 @@ GBuffer createGBuffer(int width, int height) {
 
     // 位置与法线用半精度浮点。RGB16F 也够用，但 RGBA16F 对齐更友好，
     // 而且这里正好需要 alpha 通道当「有几何」的标记位。
-    gb.position   = gl::Texture::createEmpty2D(width, height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
-    gb.normal     = gl::Texture::createEmpty2D(width, height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
+    gb.position   = gfx::Texture::createEmpty2D(width, height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
+    gb.normal     = gfx::Texture::createEmpty2D(width, height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
     // 颜色是 [0,1] 的低动态范围数据，RGBA8 足够，省一半带宽。
-    gb.albedoSpec = gl::Texture::createEmpty2D(width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
+    gb.albedoSpec = gfx::Texture::createEmpty2D(width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
 
     forceNearest(gb.position);
     forceNearest(gb.normal);
     forceNearest(gb.albedoSpec);
 
-    gb.fbo = std::make_unique<gl::Framebuffer>(width, height);
+    gb.fbo = std::make_unique<gfx::Framebuffer>(width, height);
     gb.fbo->bind();
     // 挂接顺序 = 颜色附件顺序 = 片元着色器里 location 的顺序，三者必须对齐。
     gb.fbo->attachColor(gb.position);
@@ -181,16 +181,16 @@ GBuffer createGBuffer(int width, int height) {
 }  // namespace
 
 int main() {
-    gl::Window::Config cfg;
+    gfx::Window::Config cfg;
     cfg.title  = "L39 — Deferred Rendering";
     cfg.width  = 1280;
     cfg.height = 720;
     // 关掉垂直同步：本课要靠 FPS 对比两条渲染路径的开销，开着 vsync
     // 会把两边都锁在刷新率上，什么差异都看不出来。
     cfg.vsync  = false;
-    gl::Window window(cfg);
+    gfx::Window window(cfg);
 
-    gl::enableDebugOutput();
+    gfx::enableDebugOutput();
 
     GLint maxAttachments = 0, maxDrawBuffers = 0;
     glGetIntegerv(GL_MAX_COLOR_ATTACHMENTS, &maxAttachments);
@@ -202,11 +202,11 @@ int main() {
     // 着色器：几何 pass / 光照 pass / 前向对照 / G-Buffer 可视化
     // =========================================================================
     const std::string sh = "assets/shaders/";
-    gl::Shader geometryPass(sh + "gbuffer.vert", sh + "gbuffer.frag");
-    gl::Shader lightingPass(sh + "post.vert",   sh + "deferred_lighting.frag");
-    gl::Shader forwardPass(sh + "gbuffer.vert", sh + "forward_lights.frag");
-    gl::Shader debugPass(sh + "post.vert",      sh + "gbuffer_debug.frag");
-    gl::Shader lightMarker(sh + "flat.vert",    sh + "flat.frag");
+    gfx::Shader geometryPass(sh + "gbuffer.vert", sh + "gbuffer.frag");
+    gfx::Shader lightingPass(sh + "post.vert",   sh + "deferred_lighting.frag");
+    gfx::Shader forwardPass(sh + "gbuffer.vert", sh + "forward_lights.frag");
+    gfx::Shader debugPass(sh + "post.vert",      sh + "gbuffer_debug.frag");
+    gfx::Shader lightMarker(sh + "flat.vert",    sh + "flat.frag");
     if (!geometryPass.valid() || !lightingPass.valid() || !forwardPass.valid()
         || !debugPass.valid() || !lightMarker.valid()) {
         std::fprintf(stderr, "[L39] 着色器编译失败。\n");
@@ -216,17 +216,17 @@ int main() {
     // =========================================================================
     // 网格与贴图
     // =========================================================================
-    gl::Mesh cube(gl::geometry::cube(1.0f), "L39.cube");
-    gl::Mesh sphere(gl::geometry::sphere(0.5f, 24, 12), "L39.sphere");
-    gl::Mesh torus(gl::geometry::torus(0.35f, 0.15f, 24, 12), "L39.torus");
-    gl::Mesh ground(gl::geometry::plane(1.0f, 1.0f, 1, 1), "L39.ground");
-    gl::Mesh fullscreen(gl::geometry::quad(2.0f), "L39.fullscreenQuad");
-    gl::Mesh marker(gl::geometry::sphere(0.5f, 8, 6), "L39.lightMarker");
+    gfx::Mesh cube(gfx::geometry::cube(1.0f), "L39.cube");
+    gfx::Mesh sphere(gfx::geometry::sphere(0.5f, 24, 12), "L39.sphere");
+    gfx::Mesh torus(gfx::geometry::torus(0.35f, 0.15f, 24, 12), "L39.torus");
+    gfx::Mesh ground(gfx::geometry::plane(1.0f, 1.0f, 1, 1), "L39.ground");
+    gfx::Mesh fullscreen(gfx::geometry::quad(2.0f), "L39.fullscreenQuad");
+    gfx::Mesh marker(gfx::geometry::sphere(0.5f, 8, 6), "L39.lightMarker");
 
-    const gl::Mesh* meshes[3] = {&cube, &sphere, &torus};
+    const gfx::Mesh* meshes[3] = {&cube, &sphere, &torus};
 
-    gl::TexturePtr albedoTex =
-        gl::Texture::loadFromFile("assets/models/cube/checker.png", true, true);
+    gfx::TexturePtr albedoTex =
+        gfx::Texture::loadFromFile("assets/models/cube/checker.png", true, true);
     if (!albedoTex) {
         std::fprintf(stderr, "[L39] 贴图加载失败。\n");
         return 1;
@@ -317,7 +317,7 @@ int main() {
     glBufferData(GL_SHADER_STORAGE_BUFFER,
                  static_cast<GLsizeiptr>(lights.size() * sizeof(Light)),
                  lights.data(), GL_DYNAMIC_DRAW);
-    gl::labelObject(GL_BUFFER, "L39.lightSSBO", lightSsbo);
+    gfx::labelObject(GL_BUFFER, "L39.lightSSBO", lightSsbo);
 
     // =========================================================================
     // G-Buffer（随窗口尺寸重建）
@@ -327,7 +327,7 @@ int main() {
     // =========================================================================
     // 相机与交互
     // =========================================================================
-    gl::Camera camera(glm::vec3(0.0f, 8.0f, 34.0f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 8.0f, 34.0f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -90.0f, -12.0f);
     camera.setMovementSpeed(14.0f);
     camera.setNearFar(0.1f, 200.0f);
@@ -405,7 +405,7 @@ int main() {
     int frameIndex = 0;
 
     // 绘制整个场景（几何 pass 与前向 pass 共用，只是 shader 不同）。
-    auto drawScene = [&](gl::Shader& shader) {
+    auto drawScene = [&](gfx::Shader& shader) {
         shader.setInt("uAlbedoTex", 0);
         albedoTex->bind(0);
 
@@ -427,13 +427,13 @@ int main() {
     };
 
     window.setFrameCallback([&](float dt) {
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
-        if (window.isKeyDown(GLFW_KEY_Q)) m |= gl::Camera::Movement::Down;
-        if (window.isKeyDown(GLFW_KEY_E)) m |= gl::Camera::Movement::Up;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
+        if (window.isKeyDown(GLFW_KEY_Q)) m |= gfx::Camera::Movement::Down;
+        if (window.isKeyDown(GLFW_KEY_E)) m |= gfx::Camera::Movement::Up;
         camera.processKeyboard(m, dt);
 
         const glm::mat4 view = camera.viewMatrix();
@@ -465,7 +465,7 @@ int main() {
             // =================================================================
             // 每个物体的每个片元都遍历全部光源。被后来的物体挡住的片元，
             // 那份光照计算白做了——这就是延迟渲染要消灭的浪费。
-            gl::pushDebugGroup("L39.forward");
+            gfx::pushDebugGroup("L39.forward");
             glViewport(0, 0, window.width(), window.height());
             glClearColor(0.02f, 0.02f, 0.03f, 1.0f);
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -477,13 +477,13 @@ int main() {
             forwardPass.setInt("uLightCount", lightCount);
             forwardPass.setFloat("uAmbient", 0.06f);
             drawScene(forwardPass);
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         } else {
             // =================================================================
             // 路径 B：延迟渲染
             // =================================================================
             // ---- ① 几何 pass：填 G-Buffer ----
-            gl::pushDebugGroup("L39.geometry_pass");
+            gfx::pushDebugGroup("L39.geometry_pass");
             gbuffer.fbo->bind();     // bind() 内部会把 viewport 设成 FBO 尺寸
             // alpha 清成 0 是关键：光照 pass 靠位置图的 alpha 区分
             // 「这个像素有几何」和「这里是背景」。
@@ -495,7 +495,7 @@ int main() {
             geometryPass.setMat4("uProjection", proj);
             drawScene(geometryPass);
             gbuffer.fbo->unbind();
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
 
             // ---- ② 光照 pass / 可视化 pass ----
             glViewport(0, 0, window.width(), window.height());
@@ -508,7 +508,7 @@ int main() {
             gbuffer.albedoSpec->bind(2);
 
             if (mode == 1) {
-                gl::pushDebugGroup("L39.lighting_pass");
+                gfx::pushDebugGroup("L39.lighting_pass");
                 lightingPass.use();
                 lightingPass.setInt("gPosition", 0);
                 lightingPass.setInt("gNormal", 1);
@@ -517,9 +517,9 @@ int main() {
                 lightingPass.setVec3("uCamPos", camera.position());
                 lightingPass.setFloat("uAmbient", 0.06f);
                 fullscreen.draw();
-                gl::popDebugGroup();
+                gfx::popDebugGroup();
             } else {
-                gl::pushDebugGroup("L39.gbuffer_debug");
+                gfx::pushDebugGroup("L39.gbuffer_debug");
                 debugPass.use();
                 debugPass.setInt("gPosition", 0);
                 debugPass.setInt("gNormal", 1);
@@ -527,7 +527,7 @@ int main() {
                 debugPass.setInt("uChannel", mode - 2);
                 debugPass.setFloat("uPosScale", 1.0f / (kFieldHalf * 2.0f));
                 fullscreen.draw();
-                gl::popDebugGroup();
+                gfx::popDebugGroup();
             }
 
             glEnable(GL_DEPTH_TEST);
@@ -552,7 +552,7 @@ int main() {
 
         // ---- 光源位置指示球（两条路径都叠加，前向绘制）--------------------
         if (showMarkers) {
-            gl::pushDebugGroup("L39.light_markers");
+            gfx::pushDebugGroup("L39.light_markers");
             lightMarker.use();
             lightMarker.setMat4("uView", view);
             lightMarker.setMat4("uProjection", proj);
@@ -564,7 +564,7 @@ int main() {
                 lightMarker.setVec3("uColor", glm::vec3(L.color));
                 marker.draw();
             }
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         }
 
         const double frameMs = dt * 1000.0;

@@ -130,7 +130,7 @@ const char* modeName(int mode) {
     }
 }
 
-void forceNearest(const gl::TexturePtr& tex) {
+void forceNearest(const gfx::TexturePtr& tex) {
     glBindTexture(GL_TEXTURE_2D, tex->id());
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -143,8 +143,8 @@ void forceNearest(const gl::TexturePtr& tex) {
 
 /// G-Buffer：与 L39 完全一致的三张图。
 struct GBuffer {
-    std::unique_ptr<gl::Framebuffer> fbo;
-    gl::TexturePtr position, normal, albedoSpec;
+    std::unique_ptr<gfx::Framebuffer> fbo;
+    gfx::TexturePtr position, normal, albedoSpec;
 };
 
 /// HDR 光照结果：两个颜色附件（场景色 + 亮部）+ 深度。
@@ -152,14 +152,14 @@ struct GBuffer {
 /// 深度附件是给自发光灯泡用的：光照 pass 是全屏 quad，本身不需要深度，
 /// 但之后要在这张图上前向绘制灯泡，就必须有一份与 G-Buffer 一致的深度。
 struct HdrTarget {
-    std::unique_ptr<gl::Framebuffer> fbo;
-    gl::TexturePtr scene, bright;
+    std::unique_ptr<gfx::Framebuffer> fbo;
+    gfx::TexturePtr scene, bright;
 };
 
 /// 单通道目标，SSAO 与它的模糊结果各一份。
 struct SingleChannelTarget {
-    std::unique_ptr<gl::Framebuffer> fbo;
-    gl::TexturePtr tex;
+    std::unique_ptr<gfx::Framebuffer> fbo;
+    gfx::TexturePtr tex;
 };
 
 /// 完整的一套离屏资源。窗口尺寸变化时整套重建。
@@ -170,8 +170,8 @@ struct Offscreen {
     SingleChannelTarget ssaoBlur;
     // Bloom 的 ping-pong 对。跑在半分辨率上：省一半带宽，而且同样的
     // 5-tap 核在屏幕上覆盖范围翻倍，光晕更宽。
-    std::array<std::unique_ptr<gl::Framebuffer>, 2> bloomFbo;
-    std::array<gl::TexturePtr, 2> bloomTex;
+    std::array<std::unique_ptr<gfx::Framebuffer>, 2> bloomFbo;
+    std::array<gfx::TexturePtr, 2> bloomTex;
 
     int width = 0, height = 0;
     int bloomWidth = 0, bloomHeight = 0;
@@ -185,18 +185,18 @@ Offscreen createOffscreen(int width, int height) {
     os.bloomHeight = std::max(1, height / 2);
 
     // ---- G-Buffer ----------------------------------------------------------
-    os.gbuffer.position   = gl::Texture::createEmpty2D(width, height, GL_RGBA16F,
+    os.gbuffer.position   = gfx::Texture::createEmpty2D(width, height, GL_RGBA16F,
                                                        GL_RGBA, GL_FLOAT);
-    os.gbuffer.normal     = gl::Texture::createEmpty2D(width, height, GL_RGBA16F,
+    os.gbuffer.normal     = gfx::Texture::createEmpty2D(width, height, GL_RGBA16F,
                                                        GL_RGBA, GL_FLOAT);
-    os.gbuffer.albedoSpec = gl::Texture::createEmpty2D(width, height, GL_RGBA8,
+    os.gbuffer.albedoSpec = gfx::Texture::createEmpty2D(width, height, GL_RGBA8,
                                                        GL_RGBA, GL_UNSIGNED_BYTE);
     // G-Buffer 必须 NEAREST：插值出来的「平均位置/平均法线」没有物理意义。
     forceNearest(os.gbuffer.position);
     forceNearest(os.gbuffer.normal);
     forceNearest(os.gbuffer.albedoSpec);
 
-    os.gbuffer.fbo = std::make_unique<gl::Framebuffer>(width, height);
+    os.gbuffer.fbo = std::make_unique<gfx::Framebuffer>(width, height);
     os.gbuffer.fbo->bind();
     os.gbuffer.fbo->attachColor(os.gbuffer.position);     // location 0
     os.gbuffer.fbo->attachColor(os.gbuffer.normal);       // location 1
@@ -208,17 +208,17 @@ Offscreen createOffscreen(int width, int height) {
     // ---- SSAO 与它的模糊结果 -------------------------------------------------
     // 单通道 R16F 就够：遮蔽因子只是一个标量。用 RGBA16F 存会白白浪费
     // 四分之三的带宽——屏幕空间效果的性能几乎全部取决于带宽。
-    os.ssao.tex = gl::Texture::createEmpty2D(width, height, GL_R16F, GL_RED, GL_FLOAT);
+    os.ssao.tex = gfx::Texture::createEmpty2D(width, height, GL_R16F, GL_RED, GL_FLOAT);
     forceNearest(os.ssao.tex);
-    os.ssao.fbo = std::make_unique<gl::Framebuffer>(width, height);
+    os.ssao.fbo = std::make_unique<gfx::Framebuffer>(width, height);
     os.ssao.fbo->bind();
     os.ssao.fbo->attachColor(os.ssao.tex);
     os.ssao.fbo->unbind();
     os.ssao.fbo->checkComplete("L41.ssao");
 
-    os.ssaoBlur.tex = gl::Texture::createEmpty2D(width, height, GL_R16F, GL_RED, GL_FLOAT);
+    os.ssaoBlur.tex = gfx::Texture::createEmpty2D(width, height, GL_R16F, GL_RED, GL_FLOAT);
     forceNearest(os.ssaoBlur.tex);
-    os.ssaoBlur.fbo = std::make_unique<gl::Framebuffer>(width, height);
+    os.ssaoBlur.fbo = std::make_unique<gfx::Framebuffer>(width, height);
     os.ssaoBlur.fbo->bind();
     os.ssaoBlur.fbo->attachColor(os.ssaoBlur.tex);
     os.ssaoBlur.fbo->unbind();
@@ -227,13 +227,13 @@ Offscreen createOffscreen(int width, int height) {
     // ---- HDR 光照结果（MRT 双输出）------------------------------------------
     // 必须是浮点格式。用 RGBA8 的话超过 1.0 的亮度会被硬件直接截断，
     // 「亮部」这个概念就不存在了，bloom 无从提取。
-    os.hdr.scene  = gl::Texture::createEmpty2D(width, height, GL_RGBA16F,
+    os.hdr.scene  = gfx::Texture::createEmpty2D(width, height, GL_RGBA16F,
                                                GL_RGBA, GL_FLOAT);
-    os.hdr.bright = gl::Texture::createEmpty2D(width, height, GL_RGBA16F,
+    os.hdr.bright = gfx::Texture::createEmpty2D(width, height, GL_RGBA16F,
                                                GL_RGBA, GL_FLOAT);
     // 这两张要被后续 pass 采样，保持默认的 LINEAR：bloom 链降采样时
     // 硬件线性过滤能顺手帮忙做一次平均。
-    os.hdr.fbo = std::make_unique<gl::Framebuffer>(width, height);
+    os.hdr.fbo = std::make_unique<gfx::Framebuffer>(width, height);
     os.hdr.fbo->bind();
     os.hdr.fbo->attachColor(os.hdr.scene);    // location 0
     os.hdr.fbo->attachColor(os.hdr.bright);   // location 1
@@ -244,9 +244,9 @@ Offscreen createOffscreen(int width, int height) {
     // ---- Bloom ping-pong（半分辨率）-----------------------------------------
     for (int i = 0; i < 2; ++i) {
         os.bloomTex[static_cast<size_t>(i)] =
-            gl::Texture::createEmpty2D(os.bloomWidth, os.bloomHeight, GL_RGBA16F,
+            gfx::Texture::createEmpty2D(os.bloomWidth, os.bloomHeight, GL_RGBA16F,
                                        GL_RGBA, GL_FLOAT);
-        auto fbo = std::make_unique<gl::Framebuffer>(os.bloomWidth, os.bloomHeight);
+        auto fbo = std::make_unique<gfx::Framebuffer>(os.bloomWidth, os.bloomHeight);
         fbo->bind();
         fbo->attachColor(os.bloomTex[static_cast<size_t>(i)]);
         fbo->unbind();
@@ -303,7 +303,7 @@ std::vector<glm::vec3> makeSsaoKernel(int count) {
 /// 4×4 的随机切向量。z 必须为 0：着色器里要用 Gram-Schmidt 把它投影到
 /// 法线的切平面上，若 z 不为 0 且方向恰好接近法线，减去法线分量后会得到
 /// 一个接近零的向量，normalize 出 NaN，画面出现散落的黑点。
-gl::TexturePtr makeNoiseTexture() {
+gfx::TexturePtr makeNoiseTexture() {
     std::mt19937 rng(909041);
     std::uniform_real_distribution<float> unit(0.0f, 1.0f);
 
@@ -313,7 +313,7 @@ gl::TexturePtr makeNoiseTexture() {
         noise.emplace_back(unit(rng) * 2.0f - 1.0f, unit(rng) * 2.0f - 1.0f, 0.0f);
     }
 
-    auto tex = gl::Texture::createEmpty2D(kNoiseDim, kNoiseDim, GL_RGBA16F,
+    auto tex = gfx::Texture::createEmpty2D(kNoiseDim, kNoiseDim, GL_RGBA16F,
                                           GL_RGB, GL_FLOAT);
     glBindTexture(GL_TEXTURE_2D, tex->id());
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kNoiseDim, kNoiseDim,
@@ -326,32 +326,32 @@ gl::TexturePtr makeNoiseTexture() {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glBindTexture(GL_TEXTURE_2D, 0);
-    gl::labelObject(GL_TEXTURE, "L41.ssaoNoise", tex->id());
+    gfx::labelObject(GL_TEXTURE, "L41.ssaoNoise", tex->id());
     return tex;
 }
 
 }  // namespace
 
 int main() {
-    gl::Window::Config cfg;
+    gfx::Window::Config cfg;
     cfg.title  = "L41 — Screen Space Effects";
     cfg.width  = 1280;
     cfg.height = 720;
-    gl::Window window(cfg);
+    gfx::Window window(cfg);
 
-    gl::enableDebugOutput();
+    gfx::enableDebugOutput();
 
     // =========================================================================
     // 着色器
     // =========================================================================
     const std::string sh = "assets/shaders/";
-    gl::Shader geometryPass(sh + "gbuffer.vert",   sh + "gbuffer.frag");
-    gl::Shader ssaoPass    (sh + "post.vert",      sh + "ssao.frag");
-    gl::Shader ssaoBlurPass(sh + "post.vert",      sh + "ssao_blur.frag");
-    gl::Shader lightingPass(sh + "post.vert",      sh + "ssao_lighting.frag");
-    gl::Shader bloomPass   (sh + "post.vert",      sh + "bloom_blur.frag");
-    gl::Shader compositePass(sh + "post.vert",     sh + "composite.frag");
-    gl::Shader emissivePass(sh + "flat.vert",      sh + "emissive_mrt.frag");
+    gfx::Shader geometryPass(sh + "gbuffer.vert",   sh + "gbuffer.frag");
+    gfx::Shader ssaoPass    (sh + "post.vert",      sh + "ssao.frag");
+    gfx::Shader ssaoBlurPass(sh + "post.vert",      sh + "ssao_blur.frag");
+    gfx::Shader lightingPass(sh + "post.vert",      sh + "ssao_lighting.frag");
+    gfx::Shader bloomPass   (sh + "post.vert",      sh + "bloom_blur.frag");
+    gfx::Shader compositePass(sh + "post.vert",     sh + "composite.frag");
+    gfx::Shader emissivePass(sh + "flat.vert",      sh + "emissive_mrt.frag");
     if (!geometryPass.valid() || !ssaoPass.valid() || !ssaoBlurPass.valid()
         || !lightingPass.valid() || !bloomPass.valid() || !compositePass.valid()
         || !emissivePass.valid()) {
@@ -362,16 +362,16 @@ int main() {
     // =========================================================================
     // 网格与贴图
     // =========================================================================
-    gl::Mesh cube(gl::geometry::cube(1.0f), "L41.cube");
-    gl::Mesh sphere(gl::geometry::sphere(0.5f, 32, 16), "L41.sphere");
-    gl::Mesh torus(gl::geometry::torus(0.4f, 0.16f, 32, 16), "L41.torus");
-    gl::Mesh ground(gl::geometry::plane(1.0f, 1.0f, 1, 1), "L41.ground");
-    gl::Mesh bulb(gl::geometry::sphere(0.5f, 12, 8), "L41.bulb");
-    gl::Mesh fullscreen(gl::geometry::quad(2.0f), "L41.fullscreenQuad");
-    const gl::Mesh* meshes[3] = {&cube, &sphere, &torus};
+    gfx::Mesh cube(gfx::geometry::cube(1.0f), "L41.cube");
+    gfx::Mesh sphere(gfx::geometry::sphere(0.5f, 32, 16), "L41.sphere");
+    gfx::Mesh torus(gfx::geometry::torus(0.4f, 0.16f, 32, 16), "L41.torus");
+    gfx::Mesh ground(gfx::geometry::plane(1.0f, 1.0f, 1, 1), "L41.ground");
+    gfx::Mesh bulb(gfx::geometry::sphere(0.5f, 12, 8), "L41.bulb");
+    gfx::Mesh fullscreen(gfx::geometry::quad(2.0f), "L41.fullscreenQuad");
+    const gfx::Mesh* meshes[3] = {&cube, &sphere, &torus};
 
-    gl::TexturePtr albedoTex =
-        gl::Texture::loadFromFile("assets/models/cube/checker.png", true, true);
+    gfx::TexturePtr albedoTex =
+        gfx::Texture::loadFromFile("assets/models/cube/checker.png", true, true);
     if (!albedoTex) {
         std::fprintf(stderr, "[L41] 贴图加载失败。\n");
         return 1;
@@ -458,20 +458,20 @@ int main() {
     glBufferData(GL_SHADER_STORAGE_BUFFER,
                  static_cast<GLsizeiptr>(lights.size() * sizeof(Light)),
                  lights.data(), GL_DYNAMIC_DRAW);
-    gl::labelObject(GL_BUFFER, "L41.lightSSBO", lightSsbo);
+    gfx::labelObject(GL_BUFFER, "L41.lightSSBO", lightSsbo);
 
     // =========================================================================
     // SSAO 资源与离屏目标
     // =========================================================================
     const std::vector<glm::vec3> ssaoKernel = makeSsaoKernel(kSsaoKernelSize);
-    gl::TexturePtr noiseTex = makeNoiseTexture();
+    gfx::TexturePtr noiseTex = makeNoiseTexture();
 
     Offscreen os = createOffscreen(window.width(), window.height());
 
     // =========================================================================
     // 相机与交互状态
     // =========================================================================
-    gl::Camera camera(glm::vec3(0.0f, 5.0f, 14.0f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 5.0f, 14.0f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -90.0f, -14.0f);
     camera.setMovementSpeed(8.0f);
     // 近平面别设太小：SSAO 完全建立在深度/位置的精度上，近平面越小，
@@ -584,11 +584,11 @@ int main() {
     int frameIndex = 0;
 
     /// 提交整个场景到 G-Buffer。
-    auto drawScene = [&](gl::Shader& shader) {
+    auto drawScene = [&](gfx::Shader& shader) {
         shader.setInt("uAlbedoTex", 0);
         albedoTex->bind(0);
 
-        auto submit = [&](const SceneObject& o, const gl::Mesh& mesh) {
+        auto submit = [&](const SceneObject& o, const gfx::Mesh& mesh) {
             shader.setMat4("uModel", o.model);
             shader.setMat3("uNormalMatrix", o.normalMatrix);
             shader.setVec3("uTint", o.tint);
@@ -611,13 +611,13 @@ int main() {
     };
 
     window.setFrameCallback([&](float dt) {
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
-        if (window.isKeyDown(GLFW_KEY_Q)) m |= gl::Camera::Movement::Down;
-        if (window.isKeyDown(GLFW_KEY_E)) m |= gl::Camera::Movement::Up;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
+        if (window.isKeyDown(GLFW_KEY_Q)) m |= gfx::Camera::Movement::Down;
+        if (window.isKeyDown(GLFW_KEY_E)) m |= gfx::Camera::Movement::Up;
         camera.processKeyboard(m, dt);
 
         const glm::mat4 view = camera.viewMatrix();
@@ -643,7 +643,7 @@ int main() {
         // =====================================================================
         // ① 几何 pass → G-Buffer
         // =====================================================================
-        gl::pushDebugGroup("L41.geometry");
+        gfx::pushDebugGroup("L41.geometry");
         os.gbuffer.fbo->bind();
         glViewport(0, 0, os.width, os.height);
         // alpha = 0 标记「这里没有几何」。SSAO 与光照 pass 都靠它区分天空。
@@ -654,12 +654,12 @@ int main() {
         geometryPass.setMat4("uProjection", proj);
         drawScene(geometryPass);
         os.gbuffer.fbo->unbind();
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // =====================================================================
         // ② SSAO pass
         // =====================================================================
-        gl::pushDebugGroup("L41.ssao");
+        gfx::pushDebugGroup("L41.ssao");
         os.ssao.fbo->bind();
         glClear(GL_COLOR_BUFFER_BIT);
         ssaoPass.use();
@@ -685,12 +685,12 @@ int main() {
         ssaoPass.setMat4("uProjection", proj);
         drawFullscreen();
         os.ssao.fbo->unbind();
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // =====================================================================
         // ③ SSAO 模糊
         // =====================================================================
-        gl::pushDebugGroup("L41.ssao_blur");
+        gfx::pushDebugGroup("L41.ssao_blur");
         os.ssaoBlur.fbo->bind();
         glClear(GL_COLOR_BUFFER_BIT);
         ssaoBlurPass.use();
@@ -698,12 +698,12 @@ int main() {
         os.ssao.tex->bind(0);
         drawFullscreen();
         os.ssaoBlur.fbo->unbind();
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // =====================================================================
         // ④ 光照 pass（MRT：HDR 场景色 + 亮部图）
         // =====================================================================
-        gl::pushDebugGroup("L41.lighting");
+        gfx::pushDebugGroup("L41.lighting");
         os.hdr.fbo->bind();
         glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -724,12 +724,12 @@ int main() {
         lightingPass.setFloat("uBloomThreshold", 1.0f);
         lightingPass.setFloat("uBloomKnee", 0.6f);
         drawFullscreen();
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // ---- 自发光灯泡：前向补画到 HDR 帧缓冲上 --------------------------------
         // 全屏 pass 不写深度，此刻 HDR 的深度缓冲还是空的。要让灯泡被前景
         // 几何正确遮挡，得先把 G-Buffer 的深度整张拷过来。
-        gl::pushDebugGroup("L41.emissive");
+        gfx::pushDebugGroup("L41.emissive");
         glBindFramebuffer(GL_READ_FRAMEBUFFER, os.gbuffer.fbo->id());
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, os.hdr.fbo->id());
         glBlitFramebuffer(0, 0, os.width, os.height, 0, 0, os.width, os.height,
@@ -746,12 +746,12 @@ int main() {
             bulb.draw();
         }
         os.hdr.fbo->unbind();
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // =====================================================================
         // ⑤ Bloom：半分辨率 ping-pong 分离高斯
         // =====================================================================
-        gl::pushDebugGroup("L41.bloom");
+        gfx::pushDebugGroup("L41.bloom");
         glViewport(0, 0, os.bloomWidth, os.bloomHeight);
         bloomPass.use();
         bloomPass.setInt("uSourceTex", 0);
@@ -779,12 +779,12 @@ int main() {
         // 最后一次写入的目标就是结果。totalPasses 为偶数时最后写的是索引 1。
         const size_t bloomResult = (totalPasses == 0) ? 0u
                                  : (horizontal ? 1u : 0u);
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // =====================================================================
         // ⑥ 合成 → 屏幕
         // =====================================================================
-        gl::pushDebugGroup("L41.composite");
+        gfx::pushDebugGroup("L41.composite");
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(0, 0, window.width(), window.height());
         glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
@@ -816,7 +816,7 @@ int main() {
         const int shaderMode = (mode == 0) ? 0 : mode + 1;
         compositePass.setInt("uMode", shaderMode);
         drawFullscreen();
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         const double frameMs = dt * 1000.0;
         avgFrameMs = (frameIndex == 0) ? frameMs : avgFrameMs * 0.94 + frameMs * 0.06;

@@ -34,7 +34,7 @@
 
 namespace {
 
-/// 从磁盘读入着色器源码文件。后续课程会改用 `gl::Shader` 辅助类。
+/// 从磁盘读入着色器源码文件。后续课程会改用 `gfx::Shader` 辅助类。
 std::string readFile(const std::string& path) {
     // 二进制模式打开，如果不加这个标记：文本模式
     std::ifstream f(path, std::ios::binary);
@@ -94,7 +94,7 @@ GLuint buildProgram(const std::string& vsSrc, const std::string& fsSrc) {
 }  // namespace
 
 int main() {
-    gl::Window window({"L02 — Hello Triangle", 1280, 720});
+    gfx::Window window({"L02 — Hello Triangle", 1280, 720});
 
     // --- 顶点数据 ----------------------------------------------------------
     // 裁剪空间中的三个顶点；每个顶点 (x, y, z) 共 3 个 float。
@@ -136,7 +136,7 @@ int main() {
 
     // --- 着色器 ------------------------------------------------------------
     // 本课把 GLSL 直接内嵌在代码里以保持自包含；后续课程会通过
-    // `gl::Shader` 辅助类从 .glsl 文件加载。
+    // `gfx::Shader` 辅助类从 .glsl 文件加载。
     const std::string vsSrc = R"(
         #version 460 core
         layout (location = 0) in vec3 aPos;

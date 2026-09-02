@@ -107,14 +107,14 @@ std::vector<Particle> makeParticles() {
 }  // namespace
 
 int main() {
-    gl::Window window({"L34 — SSBO：百万粒子 GPU 模拟", 1280, 720});
+    gfx::Window window({"L34 — SSBO：百万粒子 GPU 模拟", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     const std::string assets = findAssetsRoot();
     const std::string sh = assets + "/shaders/";
 
-    gl::Shader update = gl::Shader::computeFromFile(sh + "particle_update.comp");
-    gl::Shader render(sh + "particle_render.vert", sh + "particle_render.frag");
+    gfx::Shader update = gfx::Shader::computeFromFile(sh + "particle_update.comp");
+    gfx::Shader render(sh + "particle_render.vert", sh + "particle_render.frag");
     if (!update.valid() || !render.valid()) return 1;
 
     // --- 打印 SSBO 相关上限，与 UBO 对比 ---------------------------------
@@ -138,7 +138,7 @@ int main() {
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, ssbo);
     // GL_DYNAMIC_COPY：GPU 频繁读写、CPU 基本不碰——正是本课的访问模式。
     glBufferData(GL_SHADER_STORAGE_BUFFER, bufferBytes, initial.data(), GL_DYNAMIC_COPY);
-    gl::labelObject(GL_BUFFER, "L34.particleSSBO", ssbo);
+    gfx::labelObject(GL_BUFFER, "L34.particleSSBO", ssbo);
     std::printf("[L34] 已上传 %d 个粒子，共 %.1f MB 常驻显存。\n",
                 kParticleCount, static_cast<double>(bufferBytes) / (1024.0 * 1024.0));
 
@@ -150,10 +150,10 @@ int main() {
     // 不配置任何顶点属性，数据全靠着色器里的 gl_VertexID 索引 SSBO。
     GLuint emptyVao = 0;
     glGenVertexArrays(1, &emptyVao);
-    gl::labelObject(GL_VERTEX_ARRAY, "L34.emptyVAO", emptyVao);
+    gfx::labelObject(GL_VERTEX_ARRAY, "L34.emptyVAO", emptyVao);
 
     // --- 相机与交互 -------------------------------------------------------
-    gl::Camera camera(glm::vec3(0.0f, 0.0f, 16.0f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 0.0f, 16.0f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -90.0f, 0.0f);
     camera.setMovementSpeed(8.0f);
 
@@ -202,11 +202,11 @@ int main() {
     glDisable(GL_DEPTH_TEST);
 
     window.setFrameCallback([&](float dt) {
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
         camera.processKeyboard(m, dt);
 
         const float t = static_cast<float>(glfwGetTime());
@@ -216,7 +216,7 @@ int main() {
                                   std::cos(t * 0.4f) * 4.0f);
 
         // ============ 模拟 pass：计算着色器读改写 SSBO ============
-        gl::pushDebugGroup("L34.simulate");
+        gfx::pushDebugGroup("L34.simulate");
         update.use();
         // dt 做个上限保护：某帧卡顿导致 dt 过大时，显式积分会炸开。
         update.setFloat("uDt", std::min(dt, 0.033f));
@@ -225,7 +225,7 @@ int main() {
         update.setFloat("uAttractStrength", strength);
         update.setInt("uMode", mode);
         update.dispatch((kParticleCount + kLocalSize - 1) / kLocalSize, 1, 1);
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // ============ 屏障：SSBO 的写入要对顶点着色器的读取可见 ============
         // 注意屏障位与 L33 不同：那里写的是 image（IMAGE_ACCESS），
@@ -233,7 +233,7 @@ int main() {
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
 
         // ============ 渲染 pass：顶点着色器直接读同一个 SSBO ============
-        gl::pushDebugGroup("L34.render");
+        gfx::pushDebugGroup("L34.render");
         glViewport(0, 0, window.width(), window.height());
         glClearColor(0.02f, 0.02f, 0.04f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
@@ -247,7 +247,7 @@ int main() {
         glBindVertexArray(emptyVao);
         glDrawArrays(GL_POINTS, 0, kParticleCount);
         glBindVertexArray(0);
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
     });
 
     std::printf("[L34] 100 万粒子的位置速度全程留在显存，CPU 每帧只发 2 个命令。\n");

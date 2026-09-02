@@ -102,7 +102,7 @@ GLuint buildProgram() {
         }
     )";
 
-        return gl::buildShaderProgram(vsSrc, fsSrc, "L08");
+        return gfx::buildShaderProgram(vsSrc, fsSrc, "L08");
 }
 
 GLuint buildLampProgram() {
@@ -127,17 +127,17 @@ GLuint buildLampProgram() {
         }
     )";
 
-        return gl::buildShaderProgram(vsSrc, fsSrc, "L08");
+        return gfx::buildShaderProgram(vsSrc, fsSrc, "L08");
 }
 
 }  // namespace
 
 int main() {
-    gl::Window window({"L08 — Basic Lighting", 1280, 720});
+    gfx::Window window({"L08 — Basic Lighting", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
-    gl::Mesh cube(gl::geometry::cube(1.0f), "cube");
-    gl::Mesh lamp(gl::geometry::cube(0.2f), "lamp");
+    gfx::Mesh cube(gfx::geometry::cube(1.0f), "cube");
+    gfx::Mesh lamp(gfx::geometry::cube(0.2f), "lamp");
 
     const GLuint program     = buildProgram();
     const GLuint lampProgram = buildLampProgram();
@@ -155,7 +155,7 @@ int main() {
     const GLint locLampProj  = glGetUniformLocation(lampProgram, "uProjection");
     const GLint locLampColor = glGetUniformLocation(lampProgram, "uLightColor");
 
-    gl::Camera camera(glm::vec3(0.0f, 0.0f, 5.0f));
+    gfx::Camera camera(glm::vec3(0.0f, 0.0f, 5.0f));
     camera.setMovementSpeed(4.0f);
 
     double lastX = window.width() / 2.0;
@@ -184,13 +184,13 @@ int main() {
     window.setFrameCallback([&](float dt) {
         totalTime += dt;
 
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (glfwGetKey(window.handle(), GLFW_KEY_W) == GLFW_PRESS) m |= gl::Camera::Movement::Forward;
-        if (glfwGetKey(window.handle(), GLFW_KEY_S) == GLFW_PRESS) m |= gl::Camera::Movement::Back;
-        if (glfwGetKey(window.handle(), GLFW_KEY_A) == GLFW_PRESS) m |= gl::Camera::Movement::Left;
-        if (glfwGetKey(window.handle(), GLFW_KEY_D) == GLFW_PRESS) m |= gl::Camera::Movement::Right;
-        if (glfwGetKey(window.handle(), GLFW_KEY_SPACE) == GLFW_PRESS) m |= gl::Camera::Movement::Up;
-        if (glfwGetKey(window.handle(), GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS) m |= gl::Camera::Movement::Down;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (glfwGetKey(window.handle(), GLFW_KEY_W) == GLFW_PRESS) m |= gfx::Camera::Movement::Forward;
+        if (glfwGetKey(window.handle(), GLFW_KEY_S) == GLFW_PRESS) m |= gfx::Camera::Movement::Back;
+        if (glfwGetKey(window.handle(), GLFW_KEY_A) == GLFW_PRESS) m |= gfx::Camera::Movement::Left;
+        if (glfwGetKey(window.handle(), GLFW_KEY_D) == GLFW_PRESS) m |= gfx::Camera::Movement::Right;
+        if (glfwGetKey(window.handle(), GLFW_KEY_SPACE) == GLFW_PRESS) m |= gfx::Camera::Movement::Up;
+        if (glfwGetKey(window.handle(), GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS) m |= gfx::Camera::Movement::Down;
         camera.processKeyboard(m, dt);
 
         const glm::mat4 view = camera.viewMatrix();

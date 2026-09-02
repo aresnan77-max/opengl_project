@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-namespace gl {
+namespace gfx {
 
 Camera::Camera(glm::vec3 position, glm::vec3 up, float yaw, float pitch)
     : position_(position), worldUp_(up), yaw_(yaw), pitch_(pitch) {
@@ -113,6 +113,6 @@ glm::mat4 Camera::projectionMatrix(float aspect) const {
     return glm::perspective(glm::radians(fov_), aspect, near_, far_);
 }
 
-}  // namespace gl
+}  // namespace gfx
 
 //实际所谓的摄像机，就是两个矩阵加上一堆操作逻辑

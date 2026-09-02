@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-namespace gl {
+namespace gfx {
 
 /// 通用 Mesh 类使用的顶点布局：位置、法线、UV、切线（供法线贴图/视差
 /// 贴图使用）和副切线。布局保持固定，让同一套 VAO 设置能跨课程复用。
@@ -76,4 +76,4 @@ private:
 
 using MeshPtr = std::shared_ptr<Mesh>;
 
-}  // namespace gl
+}  // namespace gfx

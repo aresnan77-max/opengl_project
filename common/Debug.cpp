@@ -8,7 +8,7 @@
 #include <set>
 #include <sstream>
 
-namespace gl {
+namespace gfx {
 
 // --- Source / type / severity 转字符串 --------------------------------------
 
@@ -114,7 +114,7 @@ void enableDebugOutput(bool verbose) {
     // “同步”意味着回调在发起错误 GL 调用的同一个线程上立即触发，
     // 因此在 debugMessageCallback() 里设断点能看到导致错误的完整调用栈。
     glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
-    glDebugMessageCallback(gl::debugMessageCallback, nullptr);
+    glDebugMessageCallback(gfx::debugMessageCallback, nullptr);
 
     // 先全部放行，再按需收紧到不含通知级。
     GLuint ids[] = {0};
@@ -176,4 +176,4 @@ void printContextInfo() {
     std::printf("============================================================\n");
 }
 
-}  // namespace gl
+}  // namespace gfx

@@ -168,26 +168,26 @@ const char* modeName(int mode) {
 }  // namespace
 
 int main() {
-    gl::Window window({"L38 — GPU 驱动剔除", 1280, 720});
+    gfx::Window window({"L38 — GPU 驱动剔除", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     const std::string assets = findAssetsRoot();
     const std::string sh = assets + "/shaders/";
 
-    gl::Shader shader(sh + "culled.vert", sh + "indirect.frag");
-    gl::Shader culler = gl::Shader::computeFromFile(sh + "cull.comp");
+    gfx::Shader shader(sh + "culled.vert", sh + "indirect.frag");
+    gfx::Shader culler = gfx::Shader::computeFromFile(sh + "cull.comp");
     if (!shader.valid() || !culler.valid()) return 1;
 
     // =========================================================================
     // 合并几何（与 L36 相同的做法）
     // =========================================================================
-    const std::array<gl::MeshData, 3> sources = {
-        gl::geometry::cube(0.8f),
-        gl::geometry::sphere(0.45f, 16, 10),
-        gl::geometry::torus(0.38f, 0.16f, 20, 10),
+    const std::array<gfx::MeshData, 3> sources = {
+        gfx::geometry::cube(0.8f),
+        gfx::geometry::sphere(0.45f, 16, 10),
+        gfx::geometry::torus(0.38f, 0.16f, 20, 10),
     };
 
-    std::vector<gl::Vertex> allVertices;
+    std::vector<gfx::Vertex> allVertices;
     std::vector<GLuint>     allIndices;
     std::vector<MeshRange>  ranges;
     std::vector<float>      meshRadii;   // 每种网格的包围球半径
@@ -202,7 +202,7 @@ int main() {
         // 半径**从顶点实测**，而不是凭几何参数估算。剔除的正确性完全
         // 依赖包围体不小于实际几何——手算一旦偏小，边缘物体就会被错杀。
         float radius = 0.0f;
-        for (const gl::Vertex& v : src.vertices) {
+        for (const gfx::Vertex& v : src.vertices) {
             radius = std::max(radius, glm::length(v.position));
         }
         meshRadii.push_back(radius);
@@ -222,7 +222,7 @@ int main() {
 
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
     glBufferData(GL_ARRAY_BUFFER,
-                 static_cast<GLsizeiptr>(allVertices.size() * sizeof(gl::Vertex)),
+                 static_cast<GLsizeiptr>(allVertices.size() * sizeof(gfx::Vertex)),
                  allVertices.data(), GL_STATIC_DRAW);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER,
@@ -231,15 +231,15 @@ int main() {
 
     // 只启用位置与法线：本课的 VAO 里**没有任何实例化属性**
     // （divisor > 0），所以 baseInstance 可以安全地当自定义载荷用。
-    const auto stride = static_cast<GLsizei>(sizeof(gl::Vertex));
+    const auto stride = static_cast<GLsizei>(sizeof(gfx::Vertex));
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride,
-                          reinterpret_cast<void*>(offsetof(gl::Vertex, position)));
+                          reinterpret_cast<void*>(offsetof(gfx::Vertex, position)));
     glEnableVertexAttribArray(1);
     glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride,
-                          reinterpret_cast<void*>(offsetof(gl::Vertex, normal)));
+                          reinterpret_cast<void*>(offsetof(gfx::Vertex, normal)));
     glBindVertexArray(0);
-    gl::labelObject(GL_VERTEX_ARRAY, "L38.mergedVAO", vao);
+    gfx::labelObject(GL_VERTEX_ARRAY, "L38.mergedVAO", vao);
 
     // =========================================================================
     // 物体数据：撒在一个远大于视锥的空间里，剔除才有意义
@@ -271,7 +271,7 @@ int main() {
     glBufferData(GL_SHADER_STORAGE_BUFFER,
                  static_cast<GLsizeiptr>(objects.size() * sizeof(ObjectData)),
                  objects.data(), GL_STATIC_DRAW);
-    gl::labelObject(GL_BUFFER, "L38.objectSSBO", objectSsbo);
+    gfx::labelObject(GL_BUFFER, "L38.objectSSBO", objectSsbo);
 
     // 命令缓冲：既是 GL_DRAW_INDIRECT_BUFFER，也是计算着色器的 SSBO。
     GLuint cmdBuffer = 0;
@@ -280,7 +280,7 @@ int main() {
     glBufferData(GL_DRAW_INDIRECT_BUFFER,
                  kMaxObjects * static_cast<GLsizeiptr>(sizeof(DrawElementsIndirectCommand)),
                  nullptr, GL_DYNAMIC_DRAW);
-    gl::labelObject(GL_BUFFER, "L38.commandBuffer", cmdBuffer);
+    gfx::labelObject(GL_BUFFER, "L38.commandBuffer", cmdBuffer);
 
     GLuint rangeSsbo = 0;
     glGenBuffers(1, &rangeSsbo);
@@ -288,7 +288,7 @@ int main() {
     glBufferData(GL_SHADER_STORAGE_BUFFER,
                  static_cast<GLsizeiptr>(ranges.size() * sizeof(MeshRange)),
                  ranges.data(), GL_STATIC_DRAW);
-    gl::labelObject(GL_BUFFER, "L38.meshRanges", rangeSsbo);
+    gfx::labelObject(GL_BUFFER, "L38.meshRanges", rangeSsbo);
 
     // =========================================================================
     // 计数缓冲：一个 uint，同时挂在两个目标上
@@ -301,14 +301,14 @@ int main() {
     glGenBuffers(1, &countBuffer);
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, countBuffer);
     glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(GLuint), nullptr, GL_DYNAMIC_COPY);
-    gl::labelObject(GL_BUFFER, "L38.drawCount", countBuffer);
+    gfx::labelObject(GL_BUFFER, "L38.drawCount", countBuffer);
 
     std::vector<DrawElementsIndirectCommand> cpuCommands(kMaxObjects);
 
     // =========================================================================
     // 相机与交互
     // =========================================================================
-    gl::Camera camera(glm::vec3(0.0f, 0.0f, 40.0f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 0.0f, 40.0f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -90.0f, 0.0f);
     camera.setMovementSpeed(45.0f);
 
@@ -363,11 +363,11 @@ int main() {
     int    visibleNow = 0;
 
     window.setFrameCallback([&](float dt) {
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
         camera.processKeyboard(m, dt);
 
         const glm::mat4 view = camera.viewMatrix();
@@ -388,7 +388,7 @@ int main() {
 
         if (mode <= 1) {
             // ============ CPU 生成命令（不剔除 / CPU 剔除） ============
-            gl::pushDebugGroup(mode == 0 ? "L38.cpu_nocull" : "L38.cpu_cull");
+            gfx::pushDebugGroup(mode == 0 ? "L38.cpu_nocull" : "L38.cpu_cull");
             int written = 0;
             for (int i = 0; i < objectCount; ++i) {
                 if (mode == 1 &&
@@ -407,12 +407,12 @@ int main() {
                 cpuCommands.data());
             drawCount  = written;
             visibleNow = written;
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         } else {
             // ============ GPU 生成命令（压缩 / 打洞） ============
             const bool compact = (mode == 2);
 
-            gl::pushDebugGroup("L38.gpu_cull");
+            gfx::pushDebugGroup("L38.gpu_cull");
 
             // 计数缓冲每帧清零。用 GPU 端清零而不是从 CPU 传一个 0 过去，
             // 避免一次没必要的主机→设备传输（见 L35）。
@@ -446,7 +446,7 @@ int main() {
             // 命令读取，以及**参数缓冲将被当作 drawcount 读取**。压缩模式
             // 依赖后者，少了这个屏障会读到上一帧甚至未初始化的数量。
             glMemoryBarrier(GL_COMMAND_BARRIER_BIT | GL_SHADER_STORAGE_BARRIER_BIT);
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
 
             // 打洞模式命令槽位固定，仍要提交 N 条（GPU 跳过 instanceCount==0）。
             drawCount = compact ? 0 : objectCount;
@@ -468,19 +468,19 @@ int main() {
             // 指定字节偏移处读一个 uint 作为实际命令条数，上限由
             // maxdrawcount 兜住（防止 GPU 写出的数值越界）。
             // 这是 GL 4.6 的核心特性（原 GL_ARB_indirect_parameters）。
-            gl::pushDebugGroup("L38.mdi_count");
+            gfx::pushDebugGroup("L38.mdi_count");
             glBindBuffer(GL_PARAMETER_BUFFER, countBuffer);
             glMultiDrawElementsIndirectCount(GL_TRIANGLES, GL_UNSIGNED_INT,
                                              nullptr,      // 命令缓冲偏移
                                              0,            // 参数缓冲中 drawcount 的字节偏移
                                              objectCount,  // maxdrawcount：安全上限
                                              0);           // stride 0 = 紧密排列
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         } else {
-            gl::pushDebugGroup("L38.mdi");
+            gfx::pushDebugGroup("L38.mdi");
             glMultiDrawElementsIndirect(GL_TRIANGLES, GL_UNSIGNED_INT, nullptr,
                                         drawCount, 0);
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         }
 
         const auto t1 = std::chrono::high_resolution_clock::now();

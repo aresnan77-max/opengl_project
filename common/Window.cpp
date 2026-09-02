@@ -3,7 +3,7 @@
 
 #include <cstdio>
 
-namespace gl {
+namespace gfx {
 
 // 一组“跳板”桩函数：把 GLFW 的静态回调转发到每个实例自己的
 // std::function 成员上。我们把 Window* 藏进 GLFW 的用户指针（user
@@ -71,8 +71,8 @@ Window::Window(const Config& cfg) : width_(cfg.width), height_(cfg.height) {
     if (cfg.vsync) glfwSwapInterval(1);
 
     glEnable(GL_DEPTH_TEST);
-    gl::enableDebugOutput(/*verbose=*/false);
-    gl::printContextInfo();
+    gfx::enableDebugOutput(/*verbose=*/false);
+    gfx::printContextInfo();
 }
 
 Window::~Window() {
@@ -138,4 +138,4 @@ void Window::resizeCallback_(GLFWwindow* w, int width, int height) {
     if (self->resize_cb_) self->resize_cb_(width, height);
 }
 
-}  // namespace gl
+}  // namespace gfx

@@ -10,7 +10,7 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-namespace gl::geometry {
+namespace gfx::geometry {
 
 MeshData quad(float size) {
     const float h = size * 0.5f;
@@ -343,4 +343,4 @@ MeshData icosphere(float radius, int subdivisions) {
     return m;
 }
 
-}  // namespace gl::geometry
+}  // namespace gfx::geometry

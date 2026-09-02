@@ -15,7 +15,7 @@
 //   assets/models/sphere/sphere.obj  (约 3000 三角形)
 //        │  Assimp 读取 + 后处理
 //        ▼
-//   gl::Model ──> 若干 gl::Mesh（VAO/VBO/EBO 已上传 GPU）
+//   gfx::Model ──> 若干 gfx::Mesh（VAO/VBO/EBO 已上传 GPU）
 //        │
 //        ▼
 //   normal_view 着色器：颜色 = 法线方向（检查法线是否平滑正确）
@@ -72,13 +72,13 @@ std::string findAssetsRoot() {
 }  // namespace
 
 int main() {
-    gl::Window window({"L13 — Assimp 模型加载", 1280, 720});
+    gfx::Window window({"L13 — Assimp 模型加载", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     const std::string assets = findAssetsRoot();
 
-    // --- 用 gl::Model 加载模型（内部走 Assimp，见 common/Model.cpp）--------
-    gl::Model model(assets + "/models/sphere/sphere.obj");
+    // --- 用 gfx::Model 加载模型（内部走 Assimp，见 common/Model.cpp）--------
+    gfx::Model model(assets + "/models/sphere/sphere.obj");
     if (!model.loaded()) {
         std::fprintf(stderr, "[L13] 模型加载失败，检查 assets 路径。\n");
         return 1;
@@ -92,13 +92,13 @@ int main() {
     }
 
     // --- 法线可视化着色器（独立 .glsl 文件，支持热重载）--------------------
-    gl::Shader shader(assets + "/shaders/normal_view.vert",
+    gfx::Shader shader(assets + "/shaders/normal_view.vert",
                       assets + "/shaders/normal_view.frag");
     if (!shader.valid()) return 1;
 
     // --- 环绕相机：目标为模型中心（原点），初始距离 3 ---------------------
-    gl::Camera camera(glm::vec3(0.0f, 0.0f, 3.0f));
-    camera.setMode(gl::Camera::Mode::Orbit);
+    gfx::Camera camera(glm::vec3(0.0f, 0.0f, 3.0f));
+    camera.setMode(gfx::Camera::Mode::Orbit);
     camera.setTarget(glm::vec3(0.0f));
     camera.setOrbitDistance(3.0f);
 

@@ -6,7 +6,7 @@
 
 #include <string>
 
-namespace gl {
+namespace gfx {
 
 /**
  * @namespace geometry
@@ -49,4 +49,4 @@ MeshData icosphere(float radius = 1.0f, int subdivisions = 2);
 
 }  // namespace geometry
 
-}  // namespace gl
+}  // namespace gfx

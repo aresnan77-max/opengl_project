@@ -3,7 +3,7 @@
 // =============================================================================
 //
 // 学习目标：
-//   * 使用 `gl::Shader` 辅助类编译 GLSL。
+//   * 使用 `gfx::Shader` 辅助类编译 GLSL。
 //   * 程序化生成 2D 纹理（棋盘格 / 渐变），无需外部资源文件。
 //   * 把逐顶点颜色（和 UV）属性传给顶点着色器。
 //   * 在片元着色器中采样纹理，并混合两张纹理。
@@ -33,17 +33,17 @@
 
 #include <cstdio>
 
-// 着色器源码内嵌于此以保持课程自包含；后续课程会通过 `gl::Shader`
+// 着色器源码内嵌于此以保持课程自包含；后续课程会通过 `gfx::Shader`
 // 从磁盘加载 .glsl 文件。
 //
-// 注意：必须返回 `gl::Shader` 对象本身，而不是裸 `GLuint`。
-// `gl::Shader` 的析构函数会调用 `glDeleteProgram`，若返回裸句柄，
+// 注意：必须返回 `gfx::Shader` 对象本身，而不是裸 `GLuint`。
+// `gfx::Shader` 的析构函数会调用 `glDeleteProgram`，若返回裸句柄，
 // 局部对象在函数结束时析构会把 program 删掉，调用方拿到的是悬空句柄，
 // 后续 glGetUniformLocation / glUseProgram / glUniform* 会全部失败
 // （GL_INVALID_VALUE 1281 / GL_INVALID_OPERATION 1282）。
 namespace {
 
-gl::Shader buildTriangleProgram() {
+gfx::Shader buildTriangleProgram() {
     const std::string vsSrc = R"(
         #version 460 core
         layout (location = 0) in vec3 aPos;
@@ -77,7 +77,7 @@ gl::Shader buildTriangleProgram() {
         }
     )";
 
-    return gl::Shader("triangle", vsSrc.c_str(), fsSrc.c_str());
+    return gfx::Shader("triangle", vsSrc.c_str(), fsSrc.c_str());
 }
 
 /// 完全在 CPU 侧程序化生成一张棋盘格纹理，让课程无需外部资源即可运行。
@@ -139,7 +139,7 @@ GLuint makeGradientTexture(int size = 256) {
 }  // namespace
 
 int main() {
-    gl::Window window({"L03 — Shaders + Textures", 1280, 720});
+    gfx::Window window({"L03 — Shaders + Textures", 1280, 720});
 
     // --- 顶点数据：位置、颜色、UV -------------------------------------------
     // 两个三角形拼成一个矩形。UV (0,0) 在左下、(1,1) 在右上，
@@ -186,7 +186,7 @@ int main() {
     const GLuint tex1 = makeGradientTexture();
 
     // --- 着色器程序 ----------------------------------------------------------
-    gl::Shader program = buildTriangleProgram();
+    gfx::Shader program = buildTriangleProgram();
     if (!program.valid()) return 1;
 
     // uniform 位置（本课手动缓存）。
@@ -236,6 +236,6 @@ int main() {
     glDeleteBuffers(1, &ebo);
     glDeleteTextures(1, &tex0);
     glDeleteTextures(1, &tex1);
-    // program 由 gl::Shader 析构释放，无需手动 glDeleteProgram。
+    // program 由 gfx::Shader 析构释放，无需手动 glDeleteProgram。
     return 0;
 }

@@ -122,29 +122,29 @@ struct SceneObject {
     bool      useTexture;
     glm::vec3 color;
     float     uvScale;
-    const gl::Mesh* mesh;
+    const gfx::Mesh* mesh;
 };
 
 }  // namespace
 
 int main() {
-    gl::Window window({"L26 — 阴影贴图（定向光 / 偏移 / PCF）", 1280, 720});
+    gfx::Window window({"L26 — 阴影贴图（定向光 / 偏移 / PCF）", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     const std::string assets = findAssetsRoot();
 
-    gl::Shader depthShader(assets + "/shaders/shadow_depth.vert",
+    gfx::Shader depthShader(assets + "/shaders/shadow_depth.vert",
                            assets + "/shaders/shadow_depth.frag");
-    gl::Shader sceneShader(assets + "/shaders/shadow_map.vert",
+    gfx::Shader sceneShader(assets + "/shaders/shadow_map.vert",
                            assets + "/shaders/shadow_map.frag");
-    gl::Shader debugShader(assets + "/shaders/overlay_quad.vert",
+    gfx::Shader debugShader(assets + "/shaders/overlay_quad.vert",
                            assets + "/shaders/depth_view.frag");
     if (!depthShader.valid() || !sceneShader.valid() || !debugShader.valid()) {
         return 1;
     }
 
     // --- 阴影贴图：深度纹理 + 只挂深度附件的 FBO ----------------------------
-    gl::TexturePtr shadowMap = gl::Texture::createEmpty2D(
+    gfx::TexturePtr shadowMap = gfx::Texture::createEmpty2D(
         kShadowSize, kShadowSize, GL_DEPTH_COMPONENT24,
         GL_DEPTH_COMPONENT, GL_FLOAT);
     if (!shadowMap) return 1;
@@ -164,23 +164,23 @@ int main() {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     }
 
-    gl::Framebuffer shadowFBO(kShadowSize, kShadowSize);
+    gfx::Framebuffer shadowFBO(kShadowSize, kShadowSize);
     shadowFBO.bind();
     shadowFBO.attachDepthTexture(shadowMap);
     if (!shadowFBO.checkComplete("L26.shadow_fbo")) return 1;
     shadowFBO.unbind();
 
-    gl::TexturePtr wood =
-        gl::Texture::loadFromFile(assets + "/models/cube/checker.png", true);
+    gfx::TexturePtr wood =
+        gfx::Texture::loadFromFile(assets + "/models/cube/checker.png", true);
 
     // --- 几何 ---------------------------------------------------------------
-    gl::Mesh ground(gl::geometry::plane(16.0f, 16.0f, 1, 1), "L26.ground");
-    gl::Mesh box(gl::geometry::cube(1.0f), "L26.box");
-    gl::Mesh ball(gl::geometry::sphere(0.55f, 48, 24), "L26.ball");
-    gl::Mesh pillar(gl::geometry::cylinder(0.22f, 2.4f, 32), "L26.pillar");
-    gl::Mesh overlay(gl::geometry::quad(2.0f), "L26.overlay");
+    gfx::Mesh ground(gfx::geometry::plane(16.0f, 16.0f, 1, 1), "L26.ground");
+    gfx::Mesh box(gfx::geometry::cube(1.0f), "L26.box");
+    gfx::Mesh ball(gfx::geometry::sphere(0.55f, 48, 24), "L26.ball");
+    gfx::Mesh pillar(gfx::geometry::cylinder(0.22f, 2.4f, 32), "L26.pillar");
+    gfx::Mesh overlay(gfx::geometry::quad(2.0f), "L26.overlay");
 
-    gl::Camera camera(glm::vec3(0.0f, 3.2f, 7.5f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 3.2f, 7.5f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -90.0f, -18.0f);
     camera.setMovementSpeed(4.5f);
 
@@ -270,13 +270,13 @@ int main() {
     const glm::vec3 lightColor(1.0f, 0.97f, 0.9f);
 
     window.setFrameCallback([&](float dt) {
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
-        if (window.isKeyDown(GLFW_KEY_SPACE))      m |= gl::Camera::Movement::Up;
-        if (window.isKeyDown(GLFW_KEY_LEFT_SHIFT)) m |= gl::Camera::Movement::Down;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
+        if (window.isKeyDown(GLFW_KEY_SPACE))      m |= gfx::Camera::Movement::Up;
+        if (window.isKeyDown(GLFW_KEY_LEFT_SHIFT)) m |= gfx::Camera::Movement::Down;
         camera.processKeyboard(m, dt);
 
         if (animate) lightAngle += dt * 0.25f;
@@ -331,7 +331,7 @@ int main() {
         // =====================================================================
         // Pass 1：深度 —— 站在光源画一遍
         // =====================================================================
-        gl::pushDebugGroup("L26.depth_pass");
+        gfx::pushDebugGroup("L26.depth_pass");
         shadowFBO.bind();   // 顺带把视口设成 1024x1024
         glClear(GL_DEPTH_BUFFER_BIT);
         glEnable(GL_DEPTH_TEST);
@@ -351,7 +351,7 @@ int main() {
             o.mesh->draw();
         }
         shadowFBO.unbind();
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // =====================================================================
         // Pass 2：着色 —— 回到屏幕，查表比较
@@ -364,7 +364,7 @@ int main() {
         glCullFace(GL_BACK);
         glDisable(GL_CULL_FACE);   // 斜板/地面都是单面，剔除会让它们消失
 
-        gl::pushDebugGroup("L26.scene_pass");
+        gfx::pushDebugGroup("L26.scene_pass");
         sceneShader.use();
         sceneShader.setMat4("uView", camera.viewMatrix());
         sceneShader.setMat4("uProjection", camera.projectionMatrix(window.aspect()));
@@ -389,11 +389,11 @@ int main() {
             sceneShader.setFloat("uUVScale", o.uvScale);
             o.mesh->draw();
         }
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // --- 深度图预览小窗口 -------------------------------------------------
         if (showDepth) {
-            gl::pushDebugGroup("L26.depth_preview");
+            gfx::pushDebugGroup("L26.depth_preview");
             // 关深度测试，否则小窗口会被场景的深度挡掉。
             glDisable(GL_DEPTH_TEST);
             debugShader.use();
@@ -409,7 +409,7 @@ int main() {
             debugShader.setInt("uDepthMap", 0);
             shadowMap->bind(0);
             overlay.draw();
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         }
     });
 

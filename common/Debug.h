@@ -20,7 +20,7 @@
  * 通过函数指针回调它们。
  */
 
-namespace gl {
+namespace gfx {
 
 /// GL 调试消息字符串的最大长度（规范保证的最小值为 1024）。
 inline constexpr int kMaxDebugMessageLength = 1024;
@@ -82,22 +82,22 @@ void printContextInfo();
 /// 把 GLenum 值转为可读字符串，用于错误信息。
 const char* enumToString(GLenum value);
 
-}  // namespace gl
+}  // namespace gfx
 
 /// 在 @call 之后检查 GL 错误。用宏才能捕获 __FILE__/__LINE__。
 #define GL_CHECK(call)                                                  \
     do {                                                                \
-        gl::clearErrors(__FILE__, __LINE__, #call);                     \
+        gfx::clearErrors(__FILE__, __LINE__, #call);                     \
         call;                                                           \
-        gl::clearErrors(__FILE__, __LINE__, #call);                     \
+        gfx::clearErrors(__FILE__, __LINE__, #call);                     \
     } while (0)
 
 /// 带返回值的变体：返回 @call 的结果，同时仍检查 GL 状态。
 #define GL_CHECK_R(call)                                                \
     [&]() {                                                             \
-        gl::clearErrors(__FILE__, __LINE__, #call);                     \
+        gfx::clearErrors(__FILE__, __LINE__, #call);                     \
         auto _result = (call);                                          \
-        gl::clearErrors(__FILE__, __LINE__, #call);                     \
+        gfx::clearErrors(__FILE__, __LINE__, #call);                     \
         return _result;                                                 \
     }()
 
@@ -105,7 +105,7 @@ const char* enumToString(GLenum value);
 #define GL_ASSERT(call)                                                 \
     do {                                                                \
         call;                                                           \
-        if (!gl::clearErrors(__FILE__, __LINE__, #call)) {              \
+        if (!gfx::clearErrors(__FILE__, __LINE__, #call)) {              \
             __debugbreak();                                             \
         }                                                               \
     } while (0)

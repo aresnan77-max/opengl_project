@@ -10,7 +10,7 @@
 //
 // 为什么重要：
 //   OpenGL 的一切都建立在有效上下文之上。把这里的样板代码做对，之后的
-//   每节课都能直接复用 `gl::Window`，跳到真正的图形部分。
+//   每节课都能直接复用 `gfx::Window`，跳到真正的图形部分。
 //
 // 动手试试：
 //   按 ESC 退出。拖动窗口边缘改变大小，观察视口随之变化。
@@ -21,11 +21,11 @@
 #include <cstdio>
 
 int main() {
-    gl::Window::Config cfg;
+    gfx::Window::Config cfg;
     cfg.title  = "L01 — Hello Window";
     cfg.width  = 1280;
     cfg.height = 720;
-    gl::Window window(cfg);
+    gfx::Window window(cfg);
 
     /*在 C++ 中，函数参数可以只写类型而不写变量名。这表示：“我承认这个位置有参数传进来，但我不需要使用它，所以懒得给它起名字”
      * []（空捕获）：表示不捕获任何外部变量

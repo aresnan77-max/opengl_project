@@ -5,7 +5,7 @@
 #include <memory>
 #include <string>
 
-namespace gl {
+namespace gfx {
 
 /**
  * @class Texture
@@ -83,4 +83,4 @@ private:
 
 using TexturePtr = std::shared_ptr<Texture>;
 
-}  // namespace gl
+}  // namespace gfx

@@ -87,28 +87,28 @@ std::string findAssetsRoot() {
 struct SceneObject {
     glm::mat4 model;
     float     uvScale;
-    const gl::Mesh* mesh;
+    const gfx::Mesh* mesh;
 };
 
 }  // namespace
 
 int main() {
-    gl::Window window({"L28 — 法线贴图 + 阴影（组合）", 1280, 720});
+    gfx::Window window({"L28 — 法线贴图 + 阴影（组合）", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     const std::string assets = findAssetsRoot();
 
-    gl::Shader depthShader(assets + "/shaders/shadow_depth.vert",
+    gfx::Shader depthShader(assets + "/shaders/shadow_depth.vert",
                            assets + "/shaders/shadow_depth.frag");
-    gl::Shader sceneShader(assets + "/shaders/combined.vert",
+    gfx::Shader sceneShader(assets + "/shaders/combined.vert",
                            assets + "/shaders/combined.frag");
-    gl::Shader lampShader(assets + "/shaders/flat.vert",
+    gfx::Shader lampShader(assets + "/shaders/flat.vert",
                           assets + "/shaders/flat.frag");
     if (!depthShader.valid() || !sceneShader.valid() || !lampShader.valid()) {
         return 1;
     }
 
-    gl::TexturePtr shadowMap = gl::Texture::createEmpty2D(
+    gfx::TexturePtr shadowMap = gfx::Texture::createEmpty2D(
         kShadowSize, kShadowSize, GL_DEPTH_COMPONENT24,
         GL_DEPTH_COMPONENT, GL_FLOAT);
     if (!shadowMap) return 1;
@@ -122,27 +122,27 @@ int main() {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     }
 
-    gl::Framebuffer shadowFBO(kShadowSize, kShadowSize);
+    gfx::Framebuffer shadowFBO(kShadowSize, kShadowSize);
     shadowFBO.bind();
     shadowFBO.attachDepthTexture(shadowMap);
     if (!shadowFBO.checkComplete("L28.shadow_fbo")) return 1;
     shadowFBO.unbind();
 
     // 数据贴图一律 srgb=false。
-    gl::TexturePtr normalTex =
-        gl::Texture::loadFromFile(assets + "/textures/texgen/normal.png", false);
-    gl::TexturePtr heightTex =
-        gl::Texture::loadFromFile(assets + "/textures/texgen/height.png", false);
+    gfx::TexturePtr normalTex =
+        gfx::Texture::loadFromFile(assets + "/textures/texgen/normal.png", false);
+    gfx::TexturePtr heightTex =
+        gfx::Texture::loadFromFile(assets + "/textures/texgen/height.png", false);
     if (!normalTex || !heightTex) return 1;
 
     // 用带切线的几何：quad 已经是右手 TBN，cube/sphere 也都提供切线。
-    gl::Mesh ground(gl::geometry::quad(1.0f), "L28.ground");
-    gl::Mesh wall(gl::geometry::quad(1.0f), "L28.wall");
-    gl::Mesh box(gl::geometry::cube(1.0f), "L28.box");
-    gl::Mesh ball(gl::geometry::sphere(0.6f, 64, 32), "L28.ball");
-    gl::Mesh lamp(gl::geometry::sphere(0.08f, 16, 8), "L28.lamp");
+    gfx::Mesh ground(gfx::geometry::quad(1.0f), "L28.ground");
+    gfx::Mesh wall(gfx::geometry::quad(1.0f), "L28.wall");
+    gfx::Mesh box(gfx::geometry::cube(1.0f), "L28.box");
+    gfx::Mesh ball(gfx::geometry::sphere(0.6f, 64, 32), "L28.ball");
+    gfx::Mesh lamp(gfx::geometry::sphere(0.08f, 16, 8), "L28.lamp");
 
-    gl::Camera camera(glm::vec3(0.0f, 1.6f, 5.5f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 1.6f, 5.5f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -90.0f, -12.0f);
     camera.setMovementSpeed(4.0f);
 
@@ -204,13 +204,13 @@ int main() {
     const glm::vec3 lightColor(1.0f, 0.96f, 0.88f);
 
     window.setFrameCallback([&](float dt) {
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
-        if (window.isKeyDown(GLFW_KEY_SPACE))      m |= gl::Camera::Movement::Up;
-        if (window.isKeyDown(GLFW_KEY_LEFT_SHIFT)) m |= gl::Camera::Movement::Down;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
+        if (window.isKeyDown(GLFW_KEY_SPACE))      m |= gfx::Camera::Movement::Up;
+        if (window.isKeyDown(GLFW_KEY_LEFT_SHIFT)) m |= gfx::Camera::Movement::Down;
         camera.processKeyboard(m, dt);
 
         if (animate) lightAngle += dt * 0.35f;
@@ -256,7 +256,7 @@ int main() {
         // =====================================================================
         // Pass 1：深度
         // =====================================================================
-        gl::pushDebugGroup("L28.depth_pass");
+        gfx::pushDebugGroup("L28.depth_pass");
         shadowFBO.bind();
         glClear(GL_DEPTH_BUFFER_BIT);
         glEnable(GL_DEPTH_TEST);
@@ -268,7 +268,7 @@ int main() {
             o.mesh->draw();
         }
         shadowFBO.unbind();
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // =====================================================================
         // Pass 2：着色（法线贴图 + 阴影）
@@ -279,7 +279,7 @@ int main() {
         glEnable(GL_DEPTH_TEST);
         glDisable(GL_CULL_FACE);
 
-        gl::pushDebugGroup("L28.scene_pass");
+        gfx::pushDebugGroup("L28.scene_pass");
         sceneShader.use();
         sceneShader.setMat4("uView", camera.viewMatrix());
         sceneShader.setMat4("uProjection", camera.projectionMatrix(window.aspect()));
@@ -303,7 +303,7 @@ int main() {
             sceneShader.setFloat("uUVScale", o.uvScale);
             o.mesh->draw();
         }
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         {
             lampShader.use();

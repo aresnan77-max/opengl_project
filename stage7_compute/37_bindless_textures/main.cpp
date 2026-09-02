@@ -95,7 +95,7 @@ std::string findAssetsRoot() {
 }  // namespace
 
 int main() {
-    gl::Window window({"L37 — 无绑定纹理", 1280, 720});
+    gfx::Window window({"L37 — 无绑定纹理", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     const std::string assets = findAssetsRoot();
@@ -124,12 +124,12 @@ int main() {
     // =========================================================================
     // 着色器：两条路径共用顶点着色器，片元着色器各一份
     // =========================================================================
-    gl::Shader classic(sh + "bindless.vert", sh + "bindless_fallback.frag");
+    gfx::Shader classic(sh + "bindless.vert", sh + "bindless_fallback.frag");
     if (!classic.valid()) return 1;
 
-    gl::Shader bindless;
+    gfx::Shader bindless;
     if (hasBindless) {
-        bindless = gl::Shader(sh + "bindless.vert", sh + "bindless.frag");
+        bindless = gfx::Shader(sh + "bindless.vert", sh + "bindless.frag");
         if (!bindless.valid()) {
             std::fprintf(stderr, "[L37] 无绑定纹理着色器编译失败，退回传统路径\n");
         }
@@ -159,9 +159,9 @@ int main() {
         "models/cube/checker.png",
     };
 
-    std::vector<gl::TexturePtr> textures;
+    std::vector<gfx::TexturePtr> textures;
     for (const std::string& rel : texturePaths) {
-        gl::TexturePtr t = gl::Texture::loadFromFile(assets + "/" + rel, /*srgb=*/true,
+        gfx::TexturePtr t = gfx::Texture::loadFromFile(assets + "/" + rel, /*srgb=*/true,
                                                      /*generateMipmaps=*/true);
         if (t) textures.push_back(std::move(t));
     }
@@ -202,7 +202,7 @@ int main() {
         glBufferData(GL_SHADER_STORAGE_BUFFER,
                      static_cast<GLsizeiptr>(handles.size() * sizeof(GLuint64)),
                      handles.data(), GL_STATIC_DRAW);
-        gl::labelObject(GL_BUFFER, "L37.handleSSBO", handleSsbo);
+        gfx::labelObject(GL_BUFFER, "L37.handleSSBO", handleSsbo);
     }
 
     // =========================================================================
@@ -229,14 +229,14 @@ int main() {
     glBufferData(GL_SHADER_STORAGE_BUFFER,
                  static_cast<GLsizeiptr>(objects.size() * sizeof(ObjectData)),
                  objects.data(), GL_STATIC_DRAW);
-    gl::labelObject(GL_BUFFER, "L37.objectSSBO", objectSsbo);
+    gfx::labelObject(GL_BUFFER, "L37.objectSSBO", objectSsbo);
 
-    gl::Mesh cube(gl::geometry::cube(0.9f), "L37.cube");
+    gfx::Mesh cube(gfx::geometry::cube(0.9f), "L37.cube");
 
     // =========================================================================
     // 相机与交互
     // =========================================================================
-    gl::Camera camera(glm::vec3(0.0f, 0.0f, 48.0f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 0.0f, 48.0f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -90.0f, 0.0f);
     camera.setMovementSpeed(22.0f);
 
@@ -291,18 +291,18 @@ int main() {
     int    frame    = 0;
 
     window.setFrameCallback([&](float dt) {
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
         camera.processKeyboard(m, dt);
 
         glViewport(0, 0, window.width(), window.height());
         glClearColor(0.05f, 0.06f, 0.08f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        gl::Shader& shader = (mode == 1) ? bindless : classic;
+        gfx::Shader& shader = (mode == 1) ? bindless : classic;
         shader.use();
         shader.setMat4("uView", camera.viewMatrix());
         shader.setMat4("uProjection", camera.projectionMatrix(window.aspect()));
@@ -318,7 +318,7 @@ int main() {
             // 每个物体：换纹理 → 传索引 → 一次 draw call。
             // 注意这里 bind 与 draw 是**成对**的，无法合并：纹理绑定是
             // 全局状态，一旦改变，之前提交的绘制必须先落定。
-            gl::pushDebugGroup("L37.classic_bind");
+            gfx::pushDebugGroup("L37.classic_bind");
             shader.setBool("uUseInstancing", false);
             shader.setInt("uTexture", 0);
             for (int i = 0; i < objectCount; ++i) {
@@ -326,16 +326,16 @@ int main() {
                 shader.setInt("uObjectIndex", i);
                 cube.draw();
             }
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         } else {
             // ============ 路径 2：无绑定纹理 + 一次实例化绘制 ============
             // CPU 侧的绘制代码是**常数长度**的：不管画 16 个还是 8192 个，
             // 不管用了多少种材质，都只有下面这几行。
-            gl::pushDebugGroup("L37.bindless");
+            gfx::pushDebugGroup("L37.bindless");
             shader.setBool("uUseInstancing", true);
             glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, handleSsbo);
             cube.drawInstanced(objectCount);
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         }
 
         const auto t1 = std::chrono::high_resolution_clock::now();

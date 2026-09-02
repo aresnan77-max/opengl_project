@@ -76,7 +76,7 @@ GLuint compileStage(GLenum type, const std::string& source, const std::string& d
 
 }  // namespace
 
-namespace gl {
+namespace gfx {
 
 Shader::Shader(const std::string& vertexPath,
                const std::string& fragmentPath,
@@ -396,4 +396,4 @@ GLuint buildShaderProgram(const std::string& vsSrc, const std::string& fsSrc,
     return program;
 }
 
-}  // namespace gl
+}  // namespace gfx

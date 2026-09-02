@@ -7,7 +7,7 @@
 
 #include <cstdio>
 
-namespace gl {
+namespace gfx {
 
 Model::Model(const std::string& path) {
     Assimp::Importer importer;
@@ -189,4 +189,4 @@ void Model::draw(const Shader& shader) const {
     }
 }
 
-}  // namespace gl
+}  // namespace gfx

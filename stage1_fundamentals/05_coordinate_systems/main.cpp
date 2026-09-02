@@ -125,7 +125,7 @@ GLuint makeCheckerTexture() {
 }  // namespace
 
 int main() {
-    gl::Window window({"L05 — Coordinate Systems", 1280, 720});
+    gfx::Window window({"L05 — Coordinate Systems", 1280, 720});
 
     // 深度测试对任何 3D 场景都必不可少。
     // （Window 构造函数已经开启了 GL_DEPTH_TEST，
@@ -134,7 +134,7 @@ int main() {
 
     // 用几何辅助函数构建一个单位立方体。
     // 外层括号 = 构造函数参数
-    gl::Mesh cube(gl::geometry::cube(1.0f), "cube");
+    gfx::Mesh cube(gfx::geometry::cube(1.0f), "cube");
 
     const GLuint program = buildProgram();
     const GLuint tex0    = makeCheckerTexture();

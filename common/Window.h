@@ -6,7 +6,7 @@
 #include <functional>
 #include <string>
 
-namespace gl {
+namespace gfx {
 
 /**
  * @class Window
@@ -105,4 +105,4 @@ private:
     ResizeCallback      resize_cb_;
 };
 
-}  // namespace gl
+}  // namespace gfx

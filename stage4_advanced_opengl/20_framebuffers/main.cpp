@@ -113,15 +113,15 @@ GLuint makeCheckerTexture(int size = 64, int cell = 8) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glGenerateMipmap(GL_TEXTURE_2D);
-    gl::labelObject(GL_TEXTURE, "L20.checker", t);
+    gfx::labelObject(GL_TEXTURE, "L20.checker", t);
     return t;
 }
 
 /// 离屏渲染目标：一个 FBO + 它持有的颜色纹理。
 /// 打包成结构体是因为窗口缩放时二者必须**同时**重建。
 struct RenderTarget {
-    std::unique_ptr<gl::Framebuffer> fbo;
-    gl::TexturePtr                   color;
+    std::unique_ptr<gfx::Framebuffer> fbo;
+    gfx::TexturePtr                   color;
     int width  = 0;
     int height = 0;
 };
@@ -131,10 +131,10 @@ RenderTarget createRenderTarget(int w, int h) {
     RenderTarget rt;
     rt.width  = w;
     rt.height = h;
-    rt.fbo    = std::make_unique<gl::Framebuffer>(w, h);
+    rt.fbo    = std::make_unique<gfx::Framebuffer>(w, h);
 
     // 颜色附件用**纹理**，因为 pass 2 要采样它。
-    rt.color = gl::Texture::createEmpty2D(w, h, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
+    rt.color = gfx::Texture::createEmpty2D(w, h, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
 
     // 挂附件时 FBO 必须处于绑定状态。
     rt.fbo->bind();
@@ -150,20 +150,20 @@ RenderTarget createRenderTarget(int w, int h) {
 }  // namespace
 
 int main() {
-    gl::Window window({"L20 — 帧缓冲与后处理", 1280, 720});
+    gfx::Window window({"L20 — 帧缓冲与后处理", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     const std::string assets = findAssetsRoot();
 
-    gl::Shader scene(assets + "/shaders/lit.vert",  assets + "/shaders/lit.frag");
-    gl::Shader post (assets + "/shaders/post.vert", assets + "/shaders/post.frag");
+    gfx::Shader scene(assets + "/shaders/lit.vert",  assets + "/shaders/lit.frag");
+    gfx::Shader post (assets + "/shaders/post.vert", assets + "/shaders/post.frag");
     if (!scene.valid() || !post.valid()) return 1;
 
-    gl::Mesh cube(gl::geometry::cube(1.0f), "L20.cube");
-    gl::Mesh floorMesh(gl::geometry::plane(24.0f, 24.0f, 1, 1), "L20.floor");
-    gl::Mesh sphere(gl::geometry::sphere(1.0f, 32, 16), "L20.sphere");
+    gfx::Mesh cube(gfx::geometry::cube(1.0f), "L20.cube");
+    gfx::Mesh floorMesh(gfx::geometry::plane(24.0f, 24.0f, 1, 1), "L20.floor");
+    gfx::Mesh sphere(gfx::geometry::sphere(1.0f, 32, 16), "L20.sphere");
     // 后处理用的全屏 quad：跨度 2.0 → 顶点正好落在 NDC 的 [-1,1]。
-    gl::Mesh screenQuad(gl::geometry::quad(2.0f), "L20.screenQuad");
+    gfx::Mesh screenQuad(gfx::geometry::quad(2.0f), "L20.screenQuad");
 
     const GLuint checker = makeCheckerTexture();
     const glm::vec3 lightDir(-0.35f, -1.0f, -0.45f);
@@ -180,7 +180,7 @@ int main() {
     applySceneUniforms();
     applyPostUniforms();
 
-    gl::Camera camera(glm::vec3(0.0f, 2.2f, 8.0f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 2.2f, 8.0f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -90.0f, -10.0f);
     camera.setMovementSpeed(5.0f);
 
@@ -257,11 +257,11 @@ int main() {
     }};
 
     window.setFrameCallback([&](float dt) {
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
         camera.processKeyboard(m, dt);
 
         const float t = static_cast<float>(glfwGetTime());
@@ -269,7 +269,7 @@ int main() {
         // =====================================================================
         // Pass 1 —— 场景 pass：渲染进离屏纹理
         // =====================================================================
-        gl::pushDebugGroup("L20.pass1_scene");
+        gfx::pushDebugGroup("L20.pass1_scene");
         // bind() 同时把视口设成 FBO 的尺寸 —— 渲染缩放正是靠这一步生效的。
         rt.fbo->bind();
 
@@ -316,7 +316,7 @@ int main() {
         }
 
         rt.fbo->unbind();
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // =====================================================================
         // Pass 2 —— 后处理 pass：把离屏纹理画到屏幕
@@ -333,7 +333,7 @@ int main() {
             return;
         }
 
-        gl::pushDebugGroup("L20.pass2_post");
+        gfx::pushDebugGroup("L20.pass2_post");
         glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
         // 全屏 quad 是 2D 操作：深度测试只会带来麻烦（见文件头细节 2）。
@@ -348,7 +348,7 @@ int main() {
         screenQuad.draw();
 
         glEnable(GL_DEPTH_TEST);
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
     });
 
     window.run();

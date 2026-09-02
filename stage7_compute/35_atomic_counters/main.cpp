@@ -71,21 +71,21 @@ std::string findAssetsRoot() {
 }  // namespace
 
 int main() {
-    gl::Window window({"L35 — 原子计数：竞态与无锁统计", 1280, 720});
+    gfx::Window window({"L35 — 原子计数：竞态与无锁统计", 1280, 720});
 
     const std::string assets = findAssetsRoot();
     const std::string sh = assets + "/shaders/";
 
-    gl::Shader hist = gl::Shader::computeFromFile(sh + "histogram.comp");
-    gl::Shader barShader(sh + "histogram_draw.vert", sh + "histogram_draw.frag");
-    gl::Shader blit(sh + "post.vert", sh + "blit.frag");
-    gl::Shader genImage = gl::Shader::computeFromFile(sh + "compute_image.comp");
+    gfx::Shader hist = gfx::Shader::computeFromFile(sh + "histogram.comp");
+    gfx::Shader barShader(sh + "histogram_draw.vert", sh + "histogram_draw.frag");
+    gfx::Shader blit(sh + "post.vert", sh + "blit.frag");
+    gfx::Shader genImage = gfx::Shader::computeFromFile(sh + "compute_image.comp");
     if (!hist.valid() || !barShader.valid() || !blit.valid() || !genImage.valid()) return 1;
 
     // --- 统计源 A：真实贴图 ------------------------------------------------
     // 用线性加载（srgb=false）：我们要统计的是贴图里**存的数值**，
     // 若按 sRGB 加载，GPU 会先做 gamma 解码，直方图统计的就不是原始数据了。
-    gl::TexturePtr photo = gl::Texture::loadFromFile(
+    gfx::TexturePtr photo = gfx::Texture::loadFromFile(
         assets + "/textures/pbr/rusted_iron/rusted_albedo.png", false, false);
     if (!photo) return 1;
     std::printf("[L35] 统计源贴图: %d x %d\n", photo->width(), photo->height());
@@ -100,7 +100,7 @@ int main() {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    gl::labelObject(GL_TEXTURE, "L35.genTex", genTex);
+    gfx::labelObject(GL_TEXTURE, "L35.genTex", genTex);
 
     // --- 直方图 SSBO（binding 0）------------------------------------------
     GLuint histSsbo = 0;
@@ -109,7 +109,7 @@ int main() {
     glBufferData(GL_SHADER_STORAGE_BUFFER,
                  kBinCount * static_cast<GLsizeiptr>(sizeof(GLuint)),
                  nullptr, GL_DYNAMIC_COPY);
-    gl::labelObject(GL_BUFFER, "L35.histogramSSBO", histSsbo);
+    gfx::labelObject(GL_BUFFER, "L35.histogramSSBO", histSsbo);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, histSsbo);
 
     // --- 原子计数器缓冲（binding 0，与 SSBO 的 binding 0 互不冲突）-------
@@ -120,10 +120,10 @@ int main() {
     glGenBuffers(1, &counterBuf);
     glBindBuffer(GL_ATOMIC_COUNTER_BUFFER, counterBuf);
     glBufferData(GL_ATOMIC_COUNTER_BUFFER, sizeof(GLuint), nullptr, GL_DYNAMIC_COPY);
-    gl::labelObject(GL_BUFFER, "L35.atomicCounter", counterBuf);
+    gfx::labelObject(GL_BUFFER, "L35.atomicCounter", counterBuf);
     glBindBufferBase(GL_ATOMIC_COUNTER_BUFFER, 0, counterBuf);
 
-    gl::Mesh screenQuad(gl::geometry::quad(2.0f), "L35.screenQuad");
+    gfx::Mesh screenQuad(gfx::geometry::quad(2.0f), "L35.screenQuad");
 
     // 空 VAO：柱状图同样是无 VBO 绘制（顶点靠 gl_VertexID 推导）。
     GLuint emptyVao = 0;
@@ -165,14 +165,14 @@ int main() {
 
         // ============ 可选：现场生成统计源 B ============
         if (!usePhoto) {
-            gl::pushDebugGroup("L35.genImage");
+            gfx::pushDebugGroup("L35.genImage");
             genImage.use();
             genImage.setFloat("uTime", t);
             genImage.setInt("uMode", 1);
             glBindImageTexture(0, genTex, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
             genImage.dispatch((kGenSize + 15) / 16, (kGenSize + 15) / 16, 1);
             glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         }
 
         const int srcW = usePhoto ? photo->width()  : kGenSize;
@@ -194,7 +194,7 @@ int main() {
         glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
 
         // ============ 统计 pass ============
-        gl::pushDebugGroup("L35.histogram");
+        gfx::pushDebugGroup("L35.histogram");
         hist.use();
         hist.setInt("uSource", 0);
         hist.setBool("uUseAtomic", useAtomic);
@@ -209,7 +209,7 @@ int main() {
 
         hist.dispatch(static_cast<GLuint>((srcW + kLocalSize - 1) / kLocalSize),
                       static_cast<GLuint>((srcH + kLocalSize - 1) / kLocalSize), 1);
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // 两类写入 → 两个屏障位，缺一不可。
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_ATOMIC_COUNTER_BARRIER_BIT);
@@ -259,7 +259,7 @@ int main() {
         glClearColor(0.05f, 0.05f, 0.07f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
 
-        gl::pushDebugGroup("L35.showSource");
+        gfx::pushDebugGroup("L35.showSource");
         // 源图只画在上半屏，用 viewport 裁出来即可。
         glViewport(0, window.height() / 2, window.width(), window.height() / 2);
         blit.use();
@@ -267,9 +267,9 @@ int main() {
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, usePhoto ? photo->id() : genTex);
         screenQuad.draw();
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
-        gl::pushDebugGroup("L35.showHistogram");
+        gfx::pushDebugGroup("L35.showHistogram");
         glViewport(0, 0, window.width(), window.height() / 2);
         barShader.use();
         barShader.setFloat("uMaxBin", static_cast<float>(maxBin));
@@ -278,7 +278,7 @@ int main() {
         // 256 根柱子 × 6 个顶点，全部由 gl_VertexID 推导，没有顶点缓冲。
         glDrawArrays(GL_TRIANGLES, 0, kBinCount * 6);
         glBindVertexArray(0);
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
     });
 
     std::printf("[L35] 按 1 关掉原子操作，看控制台里「丢失了多少次计数」。\n");

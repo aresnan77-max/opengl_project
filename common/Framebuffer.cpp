@@ -3,7 +3,7 @@
 
 #include <cstdio>
 
-namespace gl {
+namespace gfx {
 
 Framebuffer::Framebuffer(int width, int height)
     : width_(width), height_(height) {
@@ -52,7 +52,7 @@ void Framebuffer::attachColor(const TexturePtr& tex) {
     }
     glDrawBuffers(colorCount_, bufs);
 
-    gl::labelObject(GL_FRAMEBUFFER, "fbo.color", id_);
+    gfx::labelObject(GL_FRAMEBUFFER, "fbo.color", id_);
 }
 
 void Framebuffer::attachDepthTexture(const TexturePtr& tex) {
@@ -96,7 +96,7 @@ void Framebuffer::attachDepthStencil() {
     glBindRenderbuffer(GL_RENDERBUFFER, 0);
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT,
                               GL_RENDERBUFFER, depthStencilRBO_);
-    gl::labelObject(GL_FRAMEBUFFER, "fbo.depthStencil", id_);
+    gfx::labelObject(GL_FRAMEBUFFER, "fbo.depthStencil", id_);
 }
 
 bool Framebuffer::checkComplete(const std::string& name) {
@@ -128,4 +128,4 @@ void Framebuffer::blitToScreen(int srcW, int srcH) {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-}  // namespace gl
+}  // namespace gfx

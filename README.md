@@ -115,7 +115,7 @@ opengl_project/
 │   ├── Framebuffer.h/.cpp      # FBO 封装（多颜色附件 MRT / 深度纹理 / 深度立方图）
 │   └── Debug.h/.cpp            # GL 调试回调 + 错误检查
 ├── assets/                     # 外部资源（从 Stage 3 开始使用）
-│   ├── shaders/                # 独立 .vert/.frag 文件（配合 gl::Shader 热重载）
+│   ├── shaders/                # 独立 .vert/.frag 文件（配合 gfx::Shader 热重载）
 │   ├── models/                 # OBJ 示例模型（cube 含贴图、sphere 纯色）
 │   └── tools/                  # generate_assets.py：程序化重新生成示例资源
 ├── stage1_fundamentals/        # Stage 1 课程（每课一个 main.cpp）
@@ -247,7 +247,7 @@ assets/
 python assets/tools/generate_assets.py
 ```
 
-`gl::Model` 支持完整的材质加载（albedo/normal/metallic/roughness/AO/emissive
+`gfx::Model` 支持完整的材质加载（albedo/normal/metallic/roughness/AO/emissive
 贴图 + 标量回退值 + 纹理去重缓存），后续阶段可直接复用。
 
 ## 下一步
@@ -272,7 +272,7 @@ Stage 8 的 pass 表与剖析器之上——L42 的管线结构就是为了让�
 
 每节课的既有约定（Stage 4 全程遵循，后续沿用）：
 - 在 `assets/shaders/` 中放置对应的 GLSL 文件，而不是内联字符串
-- 使用 `gl::Shader` 的热重载功能（按 R 键重新编译着色器）
+- 使用 `gfx::Shader` 的热重载功能（按 R 键重新编译着色器）
 - 在 main.cpp 顶部注释中说明学习目标、原理、常见陷阱与操作方式
 - 用数字键切换「开/关」或「多种模式」，让同一个程序内就能做 A/B 对比
 - 新增课程目录后，必须把它追加到 `CMakeLists.txt` 的 `OPENGL_LESSONS` 列表，

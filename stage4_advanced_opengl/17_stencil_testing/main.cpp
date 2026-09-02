@@ -108,24 +108,24 @@ GLuint makeCheckerTexture(int size = 64, int cell = 8) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glGenerateMipmap(GL_TEXTURE_2D);
-    gl::labelObject(GL_TEXTURE, "L17.checker", tex);
+    gfx::labelObject(GL_TEXTURE, "L17.checker", tex);
     return tex;
 }
 
 }  // namespace
 
 int main() {
-    gl::Window window({"L17 — 模板测试（轮廓描边）", 1280, 720});
+    gfx::Window window({"L17 — 模板测试（轮廓描边）", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     const std::string assets = findAssetsRoot();
 
-    gl::Shader lit(assets + "/shaders/lit.vert", assets + "/shaders/lit.frag");
-    gl::Shader flat(assets + "/shaders/flat.vert", assets + "/shaders/flat.frag");
+    gfx::Shader lit(assets + "/shaders/lit.vert", assets + "/shaders/lit.frag");
+    gfx::Shader flat(assets + "/shaders/flat.vert", assets + "/shaders/flat.frag");
     if (!lit.valid() || !flat.valid()) return 1;
 
-    gl::Mesh cube(gl::geometry::cube(1.0f), "L17.cube");
-    gl::Mesh floorMesh(gl::geometry::plane(20.0f, 20.0f, 1, 1), "L17.floor");
+    gfx::Mesh cube(gfx::geometry::cube(1.0f), "L17.cube");
+    gfx::Mesh floorMesh(gfx::geometry::plane(20.0f, 20.0f, 1, 1), "L17.floor");
     const GLuint checker = makeCheckerTexture();
 
     const glm::vec3 lightDir(-0.35f, -1.0f, -0.45f);
@@ -138,7 +138,7 @@ int main() {
     };
     applyStaticUniforms();
 
-    gl::Camera camera(glm::vec3(0.0f, 2.5f, 8.0f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 2.5f, 8.0f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -90.0f, -12.0f);
     camera.setMovementSpeed(5.0f);
 
@@ -208,11 +208,11 @@ int main() {
 
     window.setFrameCallback([&](float dt) {
         // --- 相机 -----------------------------------------------------------
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
         camera.processKeyboard(m, dt);
 
         // --- 清屏 -----------------------------------------------------------
@@ -251,7 +251,7 @@ int main() {
         floorMesh.draw();
 
         // --- 第 1 遍：正常画立方体，同时把它们标记进模板缓冲 ------------------
-        gl::pushDebugGroup("L17.pass1_objects");
+        gfx::pushDebugGroup("L17.pass1_objects");
         glStencilFunc(GL_ALWAYS, 1, 0xFF);  // 总是通过，参考值 ref = 1
         glStencilMask(0xFF);                // 允许写入模板
 
@@ -265,11 +265,11 @@ int main() {
             lit.setVec3("uColor", glm::vec3(0.85f, 0.45f + 0.15f * static_cast<float>(i), 0.3f));
             cube.draw();
         }
-        gl::popDebugGroup();
+        gfx::popDebugGroup();
 
         // --- 第 2 遍：画放大版当边框，只落在没被标记的像素上 -------------------
         if (outlineEnabled) {
-            gl::pushDebugGroup("L17.pass2_outline");
+            gfx::pushDebugGroup("L17.pass2_outline");
             glStencilFunc(GL_NOTEQUAL, 1, 0xFF);  // 模板值 != 1 才画
             glStencilMask(0x00);                  // 这遍不再改模板缓冲
             // 描边是装饰性几何：默认关掉深度测试，避免被地板/彼此遮挡出缺角。
@@ -290,7 +290,7 @@ int main() {
                 flat.setMat4("uModel", model);
                 cube.draw();
             }
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         }
 
         // 恢复成「可写」状态，供下一帧的 glClear 使用（见陷阱 2）。

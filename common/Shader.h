@@ -8,7 +8,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace gl {
+namespace gfx {
 
 /**
  * @class Shader
@@ -156,4 +156,4 @@ GLuint buildShaderProgram(const std::string& vsSrc,
                           const std::string& fsSrc,
                           const std::string& name = "shader");
 
-}  // namespace gl
+}  // namespace gfx

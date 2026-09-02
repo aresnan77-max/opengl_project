@@ -9,14 +9,14 @@
 #include <unordered_map>
 
 // 前向声明私有 API 用到的 Assimp 类型。Assimp 的类型在全局命名空间中，
-// 所以这些前向声明不能写进 namespace gl——否则名称查找会去找并不存在
-// 的 gl::aiNode。
+// 所以这些前向声明不能写进 namespace gfx——否则名称查找会去找并不存在
+// 的 gfx::aiNode。
 struct aiNode;
 struct aiMesh;
 struct aiScene;
 struct aiMaterial;
 
-namespace gl {
+namespace gfx {
 
 /**
  * @struct Material
@@ -43,7 +43,7 @@ struct Material {
  * @class Model
  * @brief 通过 Assimp 加载 3D 模型并绘制其所有网格。
  *
- * 每个 Assimp 网格被转为一个 `gl::Mesh`，并配上一个 `Material`
+ * 每个 Assimp 网格被转为一个 `gfx::Mesh`，并配上一个 `Material`
  * （引用从模型同目录加载的纹理）。绘制时遍历网格，把相关纹理绑到
  * 着色器的采样器槽位，然后发起绘制调用。
  */
@@ -76,4 +76,4 @@ private:
 
 using ModelPtr = std::shared_ptr<Model>;
 
-}  // namespace gl
+}  // namespace gfx

@@ -121,14 +121,14 @@ const char* modeName(int mode) {
 }  // namespace
 
 int main() {
-    gl::Window window({"L36 — 间接绘制", 1280, 720});
+    gfx::Window window({"L36 — 间接绘制", 1280, 720});
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     const std::string assets = findAssetsRoot();
     const std::string sh = assets + "/shaders/";
 
-    gl::Shader shader(sh + "indirect.vert", sh + "indirect.frag");
-    gl::Shader builder = gl::Shader::computeFromFile(sh + "build_commands.comp");
+    gfx::Shader shader(sh + "indirect.vert", sh + "indirect.frag");
+    gfx::Shader builder = gfx::Shader::computeFromFile(sh + "build_commands.comp");
     if (!shader.valid() || !builder.valid()) return 1;
 
     // =========================================================================
@@ -136,13 +136,13 @@ int main() {
     // =========================================================================
     // 这是间接绘制的前提：一次 glMultiDrawElementsIndirect 只有一个 VAO，
     // 所有命令都从这套缓冲里取几何，靠 firstIndex/baseVertex 区分。
-    const std::array<gl::MeshData, 3> sources = {
-        gl::geometry::cube(0.8f),
-        gl::geometry::sphere(0.45f, 16, 10),
-        gl::geometry::torus(0.38f, 0.16f, 20, 10),
+    const std::array<gfx::MeshData, 3> sources = {
+        gfx::geometry::cube(0.8f),
+        gfx::geometry::sphere(0.45f, 16, 10),
+        gfx::geometry::torus(0.38f, 0.16f, 20, 10),
     };
 
-    std::vector<gl::Vertex> allVertices;
+    std::vector<gfx::Vertex> allVertices;
     std::vector<GLuint>     allIndices;
     std::vector<MeshRange>  ranges;
 
@@ -171,27 +171,27 @@ int main() {
 
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
     glBufferData(GL_ARRAY_BUFFER,
-                 static_cast<GLsizeiptr>(allVertices.size() * sizeof(gl::Vertex)),
+                 static_cast<GLsizeiptr>(allVertices.size() * sizeof(gfx::Vertex)),
                  allVertices.data(), GL_STATIC_DRAW);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER,
                  static_cast<GLsizeiptr>(allIndices.size() * sizeof(GLuint)),
                  allIndices.data(), GL_STATIC_DRAW);
 
-    // 顶点布局与 gl::Vertex 一致（位置/法线/UV/切线/副切线）。
+    // 顶点布局与 gfx::Vertex 一致（位置/法线/UV/切线/副切线）。
     // 本课的着色器只用到前两个，但布局保持统一便于与其他课复用。
-    const auto stride = static_cast<GLsizei>(sizeof(gl::Vertex));
+    const auto stride = static_cast<GLsizei>(sizeof(gfx::Vertex));
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride,
-                          reinterpret_cast<void*>(offsetof(gl::Vertex, position)));
+                          reinterpret_cast<void*>(offsetof(gfx::Vertex, position)));
     glEnableVertexAttribArray(1);
     glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride,
-                          reinterpret_cast<void*>(offsetof(gl::Vertex, normal)));
+                          reinterpret_cast<void*>(offsetof(gfx::Vertex, normal)));
     glEnableVertexAttribArray(2);
     glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride,
-                          reinterpret_cast<void*>(offsetof(gl::Vertex, texCoord)));
+                          reinterpret_cast<void*>(offsetof(gfx::Vertex, texCoord)));
     glBindVertexArray(0);
-    gl::labelObject(GL_VERTEX_ARRAY, "L36.mergedVAO", vao);
+    gfx::labelObject(GL_VERTEX_ARRAY, "L36.mergedVAO", vao);
 
     // =========================================================================
     // 实例数据 SSBO（binding 0）
@@ -218,7 +218,7 @@ int main() {
     glBufferData(GL_SHADER_STORAGE_BUFFER,
                  static_cast<GLsizeiptr>(objects.size() * sizeof(ObjectData)),
                  objects.data(), GL_STATIC_DRAW);
-    gl::labelObject(GL_BUFFER, "L36.objectSSBO", objectSsbo);
+    gfx::labelObject(GL_BUFFER, "L36.objectSSBO", objectSsbo);
 
     // =========================================================================
     // 命令缓冲（GL_DRAW_INDIRECT_BUFFER，同时也当 SSBO 给计算着色器写）
@@ -231,7 +231,7 @@ int main() {
     glBufferData(GL_DRAW_INDIRECT_BUFFER,
                  kMaxObjects * static_cast<GLsizeiptr>(sizeof(DrawElementsIndirectCommand)),
                  nullptr, GL_DYNAMIC_DRAW);
-    gl::labelObject(GL_BUFFER, "L36.commandBuffer", cmdBuffer);
+    gfx::labelObject(GL_BUFFER, "L36.commandBuffer", cmdBuffer);
 
     // 网格范围表（binding 2），供计算着色器查询每种网格的位置。
     GLuint rangeSsbo = 0;
@@ -240,7 +240,7 @@ int main() {
     glBufferData(GL_SHADER_STORAGE_BUFFER,
                  static_cast<GLsizeiptr>(ranges.size() * sizeof(MeshRange)),
                  ranges.data(), GL_STATIC_DRAW);
-    gl::labelObject(GL_BUFFER, "L36.meshRanges", rangeSsbo);
+    gfx::labelObject(GL_BUFFER, "L36.meshRanges", rangeSsbo);
 
     // CPU 侧命令的暂存区（模式 2 用），预分配避免每帧堆分配。
     std::vector<DrawElementsIndirectCommand> cpuCommands(kMaxObjects);
@@ -248,7 +248,7 @@ int main() {
     // =========================================================================
     // 相机与交互
     // =========================================================================
-    gl::Camera camera(glm::vec3(0.0f, 0.0f, 55.0f), glm::vec3(0.0f, 1.0f, 0.0f),
+    gfx::Camera camera(glm::vec3(0.0f, 0.0f, 55.0f), glm::vec3(0.0f, 1.0f, 0.0f),
                       -90.0f, 0.0f);
     camera.setMovementSpeed(25.0f);
 
@@ -291,11 +291,11 @@ int main() {
     int    frame    = 0;
 
     window.setFrameCallback([&](float dt) {
-        gl::Camera::Movement m = gl::Camera::Movement::None;
-        if (window.isKeyDown(GLFW_KEY_W)) m |= gl::Camera::Movement::Forward;
-        if (window.isKeyDown(GLFW_KEY_S)) m |= gl::Camera::Movement::Back;
-        if (window.isKeyDown(GLFW_KEY_A)) m |= gl::Camera::Movement::Left;
-        if (window.isKeyDown(GLFW_KEY_D)) m |= gl::Camera::Movement::Right;
+        gfx::Camera::Movement m = gfx::Camera::Movement::None;
+        if (window.isKeyDown(GLFW_KEY_W)) m |= gfx::Camera::Movement::Forward;
+        if (window.isKeyDown(GLFW_KEY_S)) m |= gfx::Camera::Movement::Back;
+        if (window.isKeyDown(GLFW_KEY_A)) m |= gfx::Camera::Movement::Left;
+        if (window.isKeyDown(GLFW_KEY_D)) m |= gfx::Camera::Movement::Right;
         camera.processKeyboard(m, dt);
 
         glViewport(0, 0, window.width(), window.height());
@@ -317,7 +317,7 @@ int main() {
             // ============ 路径 1：逐个绘制 ============
             // 每个物体一次 uniform 更新 + 一次 draw call。
             // N 次驱动往返，CPU 开销与 N 成正比——这就是 draw call 瓶颈。
-            gl::pushDebugGroup("L36.individual");
+            gfx::pushDebugGroup("L36.individual");
             shader.setBool("uUseDrawID", false);
             for (int i = 0; i < objectCount; ++i) {
                 const MeshRange& r = ranges[static_cast<size_t>(i) % ranges.size()];
@@ -327,13 +327,13 @@ int main() {
                     reinterpret_cast<void*>(static_cast<uintptr_t>(r.firstIndex) * sizeof(GLuint)),
                     static_cast<GLint>(r.baseVertex));
             }
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         } else {
             shader.setBool("uUseDrawID", true);
 
             if (mode == 1) {
                 // ============ 路径 2：CPU 填命令 + 一次间接绘制 ============
-                gl::pushDebugGroup("L36.indirect_cpu");
+                gfx::pushDebugGroup("L36.indirect_cpu");
                 for (int i = 0; i < objectCount; ++i) {
                     const MeshRange& r = ranges[static_cast<size_t>(i) % ranges.size()];
                     cpuCommands[static_cast<size_t>(i)] = {
@@ -344,10 +344,10 @@ int main() {
                     GL_DRAW_INDIRECT_BUFFER, 0,
                     static_cast<GLsizeiptr>(objectCount * sizeof(DrawElementsIndirectCommand)),
                     cpuCommands.data());
-                gl::popDebugGroup();
+                gfx::popDebugGroup();
             } else {
                 // ============ 路径 3：GPU 生成命令 ============
-                gl::pushDebugGroup("L36.build_commands");
+                gfx::pushDebugGroup("L36.build_commands");
                 builder.use();
                 builder.setUint("uObjectCount", static_cast<unsigned>(objectCount));
                 builder.setUint("uMeshCount", static_cast<unsigned>(ranges.size()));
@@ -361,20 +361,20 @@ int main() {
                 // 间接绘制命令读取」。用 SHADER_STORAGE_BARRIER_BIT 替代它
                 // 在规范上是不够的——这是间接绘制最隐蔽的坑之一。
                 glMemoryBarrier(GL_COMMAND_BARRIER_BIT);
-                gl::popDebugGroup();
+                gfx::popDebugGroup();
 
                 // 计算着色器换过 program，绘制前要切回来。
                 shader.use();
             }
 
             // ============ 一次调用画完所有物体 ============
-            gl::pushDebugGroup("L36.multidraw");
+            gfx::pushDebugGroup("L36.multidraw");
             glBindBuffer(GL_DRAW_INDIRECT_BUFFER, cmdBuffer);
             glMultiDrawElementsIndirect(GL_TRIANGLES, GL_UNSIGNED_INT,
                                         nullptr,            // 偏移 0：从缓冲开头读
                                         objectCount,        // 读多少条命令
                                         0);                 // stride 0 = 命令紧密排列
-            gl::popDebugGroup();
+            gfx::popDebugGroup();
         }
 
         const auto t1 = std::chrono::high_resolution_clock::now();
