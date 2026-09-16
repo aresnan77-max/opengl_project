@@ -46,9 +46,8 @@
 #include <cstdio>
 
 namespace {
-
-GLuint buildProgram() {
-    const std::string vsSrc = R"(
+    GLuint buildProgram() {
+        const std::string vsSrc = R"(
         #version 460 core
         layout (location = 0) in vec3 aPos;
         layout (location = 1) in vec3 aNormal;
@@ -66,7 +65,7 @@ GLuint buildProgram() {
             gl_Position = uProjection * uView * uModel * vec4(aPos, 1.0);
         }
     )";
-    const std::string fsSrc = R"(
+        const std::string fsSrc = R"(
         #version 460 core
         in vec3 vFragPos;
         in vec3 vNormal;
@@ -177,10 +176,10 @@ GLuint buildProgram() {
     )";
 
         return gfx::buildShaderProgram(vsSrc, fsSrc, "L11");
-}
+    }
 
-GLuint buildLampProgram() {
-    const std::string vsSrc = R"(
+    GLuint buildLampProgram() {
+        const std::string vsSrc = R"(
         #version 460 core
         layout (location = 0) in vec3 aPos;
         uniform mat4 uModel;
@@ -190,7 +189,7 @@ GLuint buildLampProgram() {
             gl_Position = uProjection * uView * uModel * vec4(aPos, 1.0);
         }
     )";
-    const std::string fsSrc = R"(
+        const std::string fsSrc = R"(
         #version 460 core
         out vec4 FragColor;
         uniform vec3 uLightColor;
@@ -200,9 +199,8 @@ GLuint buildLampProgram() {
     )";
 
         return gfx::buildShaderProgram(vsSrc, fsSrc, "L11");
-}
-
-}  // namespace
+    }
+} // namespace
 
 int main() {
     gfx::Window window({"L11 — Light Casters", 1280, 720});
@@ -211,35 +209,39 @@ int main() {
     gfx::Mesh cube(gfx::geometry::cube(1.0f), "cube");
     gfx::Mesh lamp(gfx::geometry::cube(0.2f), "lamp");
 
-    const GLuint program     = buildProgram();
+    const GLuint program = buildProgram();
     const GLuint lampProgram = buildLampProgram();
 
     const GLint locLampModel = glGetUniformLocation(lampProgram, "uModel");
-    const GLint locLampView  = glGetUniformLocation(lampProgram, "uView");
-    const GLint locLampProj  = glGetUniformLocation(lampProgram, "uProjection");
+    const GLint locLampView = glGetUniformLocation(lampProgram, "uView");
+    const GLint locLampProj = glGetUniformLocation(lampProgram, "uProjection");
     const GLint locLampColor = glGetUniformLocation(lampProgram, "uLightColor");
 
     // 10 个立方体位置，组成一小片场景。
-    const std::array<glm::vec3, 10> cubePositions = {{
-        { 0.0f,  0.0f,  0.0f},
-        { 2.0f,  5.0f, -15.0f},
-        {-1.5f, -2.2f, -2.5f},
-        {-3.8f, -2.0f, -12.3f},
-        { 2.4f, -0.4f, -3.5f},
-        {-1.7f,  3.0f, -7.5f},
-        { 1.3f, -2.0f, -2.5f},
-        { 1.5f,  2.0f, -2.5f},
-        { 1.5f,  0.2f, -1.5f},
-        {-1.3f,  1.0f, -1.5f},
-    }};
+    const std::array<glm::vec3, 10> cubePositions = {
+        {
+            {0.0f, 0.0f, 0.0f},
+            {2.0f, 5.0f, -15.0f},
+            {-1.5f, -2.2f, -2.5f},
+            {-3.8f, -2.0f, -12.3f},
+            {2.4f, -0.4f, -3.5f},
+            {-1.7f, 3.0f, -7.5f},
+            {1.3f, -2.0f, -2.5f},
+            {1.5f, 2.0f, -2.5f},
+            {1.5f, 0.2f, -1.5f},
+            {-1.3f, 1.0f, -1.5f},
+        }
+    };
 
     // 4 个点光源的位置。
-    const std::array<glm::vec3, 4> pointLightPositions = {{
-        { 0.7f,  0.2f,  2.0f},
-        { 2.3f, -3.3f, -4.0f},
-        {-4.0f,  2.0f, -12.0f},
-        { 0.0f,  0.0f, -3.0f},
-    }};
+    const std::array<glm::vec3, 4> pointLightPositions = {
+        {
+            {0.7f, 0.2f, 2.0f},
+            {2.3f, -3.3f, -4.0f},
+            {-4.0f, 2.0f, -12.0f},
+            {0.0f, 0.0f, -3.0f},
+        }
+    };
 
     gfx::Camera camera(glm::vec3(0.0f, 0.0f, 5.0f));
     camera.setMovementSpeed(4.0f);
@@ -255,10 +257,16 @@ int main() {
     });
 
     window.setMouseMoveCallback([&](double x, double y) {
-        if (firstMouse) { lastX = x; lastY = y; firstMouse = false; return; }
+        if (firstMouse) {
+            lastX = x;
+            lastY = y;
+            firstMouse = false;
+            return;
+        }
         camera.processMouse(static_cast<float>(x - lastX),
                             static_cast<float>(lastY - y));
-        lastX = x; lastY = y;
+        lastX = x;
+        lastY = y;
     });
 
     window.setScrollCallback([&](double, double yoffset) {
@@ -285,10 +293,10 @@ int main() {
         // --- uniform 位置（每帧查询一次）---------------------------------
         glUseProgram(program);
 
-        const GLint locModel       = glGetUniformLocation(program, "uModel");
-        const GLint locView        = glGetUniformLocation(program, "uView");
-        const GLint locProj        = glGetUniformLocation(program, "uProjection");
-        const GLint locViewPos     = glGetUniformLocation(program, "uViewPos");
+        const GLint locModel = glGetUniformLocation(program, "uModel");
+        const GLint locView = glGetUniformLocation(program, "uView");
+        const GLint locProj = glGetUniformLocation(program, "uProjection");
+        const GLint locViewPos = glGetUniformLocation(program, "uViewPos");
 
         glUniformMatrix4fv(locView, 1, GL_FALSE, glm::value_ptr(view));
         glUniformMatrix4fv(locProj, 1, GL_FALSE, glm::value_ptr(projection));
@@ -305,12 +313,15 @@ int main() {
                     0.5f, 0.5f, 0.5f);
 
         // --- 点光源（共 4 盏）---------------------------------------------
-        const std::array<glm::vec3, 4> pointLightColors = {{
-            {1.0f, 0.0f, 0.0f},  // 红
-            {0.0f, 1.0f, 0.0f},  // 绿
-            {0.0f, 0.0f, 1.0f},  // 蓝
-            {1.0f, 1.0f, 0.0f},  // 黄
-        }};
+        const std::array<glm::vec3, 4> pointLightColors = {
+            {
+                {1.0f, 0.0f, 0.0f}, // 红
+                {0.0f, 1.0f, 0.0f}, // 绿
+                {0.0f, 0.0f, 1.0f}, // 蓝
+                {1.0f, 1.0f, 0.0f}, // 黄
+            }
+        };
+        // CPU 端循环给着色器里的「4 个点光源结构体数组」赋值
         for (int i = 0; i < 4; ++i) {
             char buf[64];
             std::snprintf(buf, sizeof(buf), "uPointLights[%d].position", i);
@@ -379,3 +390,9 @@ int main() {
     glDeleteProgram(lampProgram);
     return 0;
 }
+
+// std::snprintf(buf, sizeof(buf), "uPointLights[%d].position", i) 各参数含义:
+// buf:输出缓冲区,格式化后的字符串会被写入这个 char[64] 数组
+// sizeof(buf):缓冲区大小(这里是64字节)。snprintf 最多只会写入这么多字节(包括结尾的 '\0'),防止缓冲区溢出，这也是它比 sprintf 更安全的原因
+// "uPointLights[%d].position":格式化字符串,其中 %d 是占位符,会被后面的参数替换成十进制整数
+// i:要替换到 %d 位置的整数值

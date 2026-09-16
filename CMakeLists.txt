@@ -141,6 +141,36 @@ target_link_libraries(opengl_common PUBLIC
 # 都会自动继承，避免学习者日后自己写 make_shared 时再次踩坑。
 if(MINGW)
     target_link_options(opengl_common INTERFACE -Wl,--allow-multiple-definition)
+    # --- GCC 14+ / MinGW-w64（CLion 2026.2 自带工具链）链接修复 --------------
+    # assimp 给自己追加了 -static-libgcc -static-libstdc++ -Wl,-Bstatic
+    # -lstdc++ -lwinpthread（_deps/assimp-src/code/CMakeLists.txt:1494，为
+    # 默认关闭的 libminizip 静态链接 winpthread）。这串裸链接项会原样进入
+    # 每个课程 exe 的链接行，而 -Wl,-Bstatic 一旦生效就一直作用到链接行尾：
+    # GCC 15 的静态 libwinpthread.a(thread.o) 引用 __intrinsic_setjmpex，
+    # 该符号只在 libucrt.a 中定义，默认的 msvcrt 模式链接里搜不到，于是报
+    #   undefined reference to `__intrinsic_setjmpex'
+    # （GCC 13 的 libwinpthread 引用的是 _setjmp，无此问题，所以 CLion
+    #   2025.3.1 时代一切正常。）
+    # 两条“常规”修法都会引入更深的坑，均不可行：
+    #  · 链接行末尾补 -lucrt → msvcrt 与 UCRT 两套 CRT 并存，第一次 printf
+    #    就在 msvcrt!_lock 上 SIGSEGV（0xC0000005，两套 CRT 的 FILE 锁表
+    #    互不兼容）；
+    #  · -mcrtdll=ucrt 整体切 UCRT → _UCRT 宏让 mbstate_t 变成 _Mbstatet，
+    #    这套 msvcrt 风格的预编译 libstdc++.a 里 codecvt 系列符号 mangling
+    #    全对不上 → do_length 等成片 undefined reference。
+    # 唯一干净的修法：把死重 -Wl,-Bstatic -lstdc++ -lwinpthread 从 assimp
+    # 的接口里摘掉（本工程没有任何代码引用 pthread_*，assimp/zlib 静态库
+    # 中实际引用数为 0）。保留 -static-libgcc -static-libstdc++，C++ 运行
+    # 时仍静态链入；摘掉后 libstdc++.a 残留的少量 gthread 互斥锁符号由
+    # libwinpthread-1.dll 动态提供——随 exe 拷贝一份（见下方 foreach 的
+    # POST_BUILD），脱离工具链环境也能直接双击运行。
+    get_target_property(ASSIMP_IFC assimp INTERFACE_LINK_LIBRARIES)
+    if(ASSIMP_IFC)
+        list(REMOVE_ITEM ASSIMP_IFC "-Wl,-Bstatic" "-lstdc++" "-lwinpthread")
+        set_target_properties(assimp PROPERTIES INTERFACE_LINK_LIBRARIES "${ASSIMP_IFC}")
+    endif()
+    get_filename_component(MINGW_BIN_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
+    set(MINGW_RUNTIME_DLL "${MINGW_BIN_DIR}/libwinpthread-1.dll")
 endif()
 
 # ---------------------------------------------------------------------------
@@ -213,6 +243,14 @@ foreach(lesson ${OPENGL_LESSONS})
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lessons
         OUTPUT_NAME ${lesson_name}
     )
+    # libstdc++.a 残留的 gthread 互斥锁符号由 libwinpthread-1.dll 动态提供，
+    # 随 exe 拷一份，保证脱离 CLion/工具链环境也能双击运行。
+    if(MINGW AND EXISTS "${MINGW_RUNTIME_DLL}")
+        add_custom_command(TARGET ${target_name} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${MINGW_RUNTIME_DLL}" "$<TARGET_FILE_DIR:${target_name}>"
+            VERBATIM)
+    endif()
 endforeach()
 
 message(STATUS "opengl_learn: configured ${LESSON_COUNTER} lesson targets")

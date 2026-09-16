@@ -182,9 +182,12 @@ GLuint makeSpecularMap() {
     }
     GLuint tex = 0;
     glGenTextures(1, &tex);
+    // 把 `tex` 设置为「当前激活的 2D 纹理」，后续所有 `glTexXXX` 函数都会操作这个纹理。
     glBindTexture(GL_TEXTURE_2D, tex);
+    // 分配 GPU 显存 + 把 CPU 的图片拷贝到显卡
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, size, size, 0,
                  GL_RGB, GL_UNSIGNED_BYTE, data.data());
+    // 给已经绑定好的纹理设置采样 / 包装 / 边界等整数型配置参数
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
@@ -200,7 +203,7 @@ int main() {
     glfwSetInputMode(window.handle(), GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     gfx::Mesh cube(gfx::geometry::cube(1.0f), "cube");
-    gfx::Mesh lamp(gfx::geometry::cube(0.2f), "lamp");
+    gfx::Mesh lamp(gfx::geometry::cube(1.2f), "lamp");
 
     const GLuint program     = buildProgram();
     const GLuint lampProgram = buildLampProgram();
@@ -280,8 +283,11 @@ int main() {
         glBindTexture(GL_TEXTURE_2D, diffuseTex);
         glUniform1i(locMatDiffuse, 0);
 
+        // 切换当前工作的纹理单元，后面的 `glBindTexture` 都会作用在刚刚激活的这个单元上。
         glActiveTexture(GL_TEXTURE1);
+        // 把你加载好的漫反射纹理，挂载到刚才激活的 `GL_TEXTURE1` 纹理单元上。
         glBindTexture(GL_TEXTURE_2D, specularTex);
+        // 给着色器的采样器变量赋值 `1`，告诉它去纹理单元 1 取图
         glUniform1i(locMatSpecular, 1);
 
         glUniform1f(locMatShininess, 64.0f);
